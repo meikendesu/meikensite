@@ -11,7 +11,7 @@ const store = inject(SiteMethodStoreKey)!
 const route = useRoute()
 const notice = ref('')
 const siteCopy = inject(HomeContentKey)!
-const footer = computed(() => resolveFooterContent(siteCopy.value['zh-CN'], locale.value, t('home.footerCredit')))
+const footer = computed(() => resolveFooterContent(siteCopy.value['zh-CN'], locale.value))
 const social = computed(() => store.methods.value.filter(method => method.category === 'contact' && method.enabled).map(method => ({
   method,
   label: method.name,

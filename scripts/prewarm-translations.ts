@@ -72,7 +72,7 @@ export async function prewarmTranslations(
 
   const requests: URL[] = []
   for (const locale of TARGET_LOCALES) {
-    for (const pathname of ['/api/translations/ui', '/api/about']) {
+    for (const pathname of ['/api/translations/ui', '/api/home', '/api/about']) {
       const url = new URL(pathname, origin)
       url.searchParams.set('locale', locale)
       requests.push(url)

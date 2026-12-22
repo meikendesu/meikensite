@@ -25,6 +25,16 @@ export type FooterContent = typeof DEFAULT_FOOTER_CONTENT
 export type FooterTranslations = Partial<Record<Exclude<Locale, 'zh-CN'>, Partial<FooterContent>>>
 export type HomeContent = typeof DEFAULT_HOME_CONTENT & { footerTranslations?: FooterTranslations }
 
+const LOCALIZED_FOOTER_DEFAULTS: FooterTranslations = {
+  'zh-TW': { footerCredit: '本網站由AI輔助製作' },
+  en: { footerCredit: 'This site was built with help from AI.' },
+  ja: {
+    footerTitle: 'フォローする',
+    footerCredit: 'このサイトはAIの支援を受けて制作しました。',
+    footerCopyright: '©2027 MEIKEN. 無断転載を禁じます。'
+  }
+}
+
 export const HOME_CONTENT_FIELDS = [
   { key: 'bannerTitle', label: '首屏标题', maxLength: 100 },
   { key: 'bannerSubtitle', label: '首屏副标题', maxLength: 160 },
@@ -43,15 +53,16 @@ export const FOOTER_CONTENT_FIELDS = [
   { key: 'footerCopyright', label: '版权文字', maxLength: 160 }
 ] as const satisfies ReadonlyArray<{ key: keyof typeof DEFAULT_FOOTER_CONTENT; label: string; maxLength: number }>
 
-export function resolveFooterContent(content: HomeContent | null | undefined, locale: Locale,
-  defaultCredit = DEFAULT_FOOTER_CONTENT.footerCredit): FooterContent {
-  const override = locale === 'zh-CN' ? undefined : content?.footerTranslations?.[locale]
-  const { footerTitle, footerCredit, footerCopyright } = content ?? DEFAULT_FOOTER_CONTENT
-  return {
-    footerTitle: override?.footerTitle ?? footerTitle,
-    footerCredit: override?.footerCredit ?? (footerCredit === DEFAULT_FOOTER_CONTENT.footerCredit ? defaultCredit : footerCredit),
-    footerCopyright: override?.footerCopyright ?? footerCopyright
+export function resolveFooterContent(content: HomeContent | null | undefined, locale: Locale): FooterContent {
+  const footer = { ...DEFAULT_FOOTER_CONTENT }
+  const localizedDefaults = locale === 'zh-CN' ? undefined : LOCALIZED_FOOTER_DEFAULTS[locale]
+  const overrides = locale === 'zh-CN' ? undefined : content?.footerTranslations?.[locale]
+  for (const { key } of FOOTER_CONTENT_FIELDS) {
+    const source = content?.[key] ?? footer[key]
+    const fallback = source === DEFAULT_FOOTER_CONTENT[key] ? localizedDefaults?.[key] ?? source : source
+    footer[key] = overrides?.[key] ?? fallback
   }
+  return footer
 }
 
 export function validateHomeContent(body: Record<string, unknown> | null | undefined) {

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import worker, { verifyTurnstileToken } from '../worker'
 import { prewarmTranslations } from './prewarm-translations'
-import { DEFAULT_HOME_CONTENT, type HomeContent } from '../src/content/home'
+import { DEFAULT_HOME_CONTENT, resolveFooterContent, type HomeContent } from '../src/content/home'
 
 const origin = 'https://local.test'
 const template = await readFile(new URL('../dist/client/index.html', import.meta.url), 'utf8')
@@ -301,10 +301,17 @@ function translatedClone(value: unknown, locale: string): unknown {
 }
 
 const mockAi = {
-  async run(model: string, input: { messages: Array<{ content: string }> }) {
+  async run(model: string, input: {
+    messages: Array<{ content: string }>
+    chat_template_kwargs?: { enable_thinking?: boolean }
+    response_format?: { type: string }
+  }) {
     aiCalls += 1
     aiModels.push(model)
-    const request = JSON.parse(input.messages[1].content.replace(/\n\/no_think$/, ''))
+    if (model === '@cf/qwen/qwen3-30b-a3b-fp8') throw new Error('5028: model was deprecated')
+    assert.equal(input.chat_template_kwargs?.enable_thinking, false)
+    assert.equal(input.response_format?.type, 'json_object')
+    const request = JSON.parse(input.messages[1].content)
     return {
       choices: [{
         message: { content: JSON.stringify({ content: translatedClone(request.content, request.targetLocale) }) }
@@ -583,7 +590,13 @@ for (const [pathname, key, expected] of aiTranslationCases) {
   assert.match(JSON.stringify(data[key]), new RegExp(expected.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), `${pathname} 翻译内容`)
 }
 assert.equal(aiCalls, aiTranslationCases.length, '英语和日语内容首次请求各调用一次 AI')
-assert.ok(aiModels.every((model) => model === '@cf/qwen/qwen3-30b-a3b-fp8'), '英语和日语翻译统一使用 Qwen3 30B')
+assert.ok(aiModels.every((model) => model === '@cf/google/gemma-4-26b-a4b-it'), '英语和日语翻译使用 Gemma 4')
+assert.equal(resolveFooterContent(null, 'en').footerCredit, 'This site was built with help from AI.')
+assert.deepEqual(resolveFooterContent(null, 'ja'), {
+  footerTitle: 'フォローする',
+  footerCredit: 'このサイトはAIの支援を受けて制作しました。',
+  footerCopyright: '©2027 MEIKEN. 無断転載を禁じます。'
+})
 
 const traditionalResponse = await request('/api/projects?page=1&locale=zh-TW')
 assert.equal(traditionalResponse.status, 200, '繁体中文项目状态码')
@@ -721,8 +734,11 @@ const prewarmResult = await prewarmTranslations(origin, (async (input) => {
   }
   return Response.json({ ok: true })
 }) as typeof fetch)
-assert.deepEqual(prewarmResult, { origin, requests: 18, projects: 1, pages: 1 }, '预热摘要')
-assert.equal(prewarmRequests.length, 19, '预热应先读取简体中文项目索引，再覆盖全部目标语言内容')
+assert.deepEqual(prewarmResult, { origin, requests: 21, projects: 1, pages: 1 }, '预热摘要')
+assert.equal(prewarmRequests.length, 22, '预热应先读取简体中文项目索引，再覆盖全部目标语言内容')
+for (const locale of ['zh-TW', 'en', 'ja']) {
+  assert.ok(prewarmRequests.includes(`/api/home?locale=${locale}`), `预热应覆盖 ${locale} 首页正文`)
+}
 assert.ok(prewarmRequests.includes('/api/projects/wawawa?locale=ja'), '预热应覆盖项目详情')
 assert.ok(prewarmRequests.includes('/api/site-methods?category=donation&locale=en'), '预热应覆盖捐助方式')
 
@@ -735,7 +751,7 @@ console.log('✓ 项目列表和详情按 D1 元数据显示 R2 封面，管理�
 console.log('✓ 界面、关于、项目列表、项目文章和捐助说明按语言翻译并命中缓存')
 console.log('✓ 首页文案校验、首次保存、再次编辑、SSR、翻译和后台门禁')
 console.log('✓ 繁体中文使用 OpenCC 台湾词汇转换且不调用 AI')
-console.log('✓ 英语与日语使用 Qwen3 30B，兼容结构化 choices 输出')
+console.log('✓ 英语与日语使用 Gemma 4 的结构化输出，并提供对应语言的默认页脚')
 console.log('✓ 联系方式名称与说明、捐助方式标题保持简体中文')
 console.log('✓ 未授权 Admin 与独立编辑路由返回 HTTP 404')
 console.log('✓ 未知路由渲染现有 404 页并返回 HTTP 404')
