@@ -4,14 +4,14 @@ import { locale, t } from '../i18n'
 import { SiteMethodStoreKey } from '../data/siteMethods'
 import type { SiteMethod } from '../types'
 import { beginPageLoading } from '../data/pageLoading'
+import DonationMethodRow from '../components/DonationMethodRow.vue'
 
-const store = inject(SiteMethodStoreKey)
+const store = inject(SiteMethodStoreKey)!
 const methods = computed(() => store.methods.value.filter((method) => method.category === 'donation'))
 const note = ref('')
 const show = ref(false)
 const activeQr = ref<SiteMethod | null>(null)
 const dialog = ref<HTMLDialogElement | null>(null)
-function isUnset(method: SiteMethod) { return !method.value.trim() || method.value.includes('待填写') }
 async function openQr(method: SiteMethod) {
   activeQr.value = method
   await nextTick()
@@ -27,10 +27,6 @@ function showNote(message: string) {
 }
 
 async function useMethod(method: SiteMethod) {
-  if (isUnset(method)) {
-    showNote(`${method.name} ${t('support.methodUnset')}`)
-    return
-  }
   if (method.actionType === 'link') {
     window.open(method.value, '_blank', 'noopener,noreferrer')
     return
@@ -62,30 +58,10 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <aside id="support" class="support-section" aria-labelledby="support-title">
-    <div class="support-heading">
-      <h2 id="support-title">{{ t('home.support') }}</h2>
-      <h3>{{ t('support.title') }}</h3>
-      <p class="hero-copy">{{ t('support.heroCopy') }}</p>
-    </div>
-    <div class="payment-list" :aria-label="t('support.paymentMethods')">
-      <article v-for="method in methods" :key="method.id" class="payment-card" :class="method.methodKey">
-        <div class="payment-heading">
-          <span class="payment-icon"><i :class="method.icon"></i></span>
-          <div><h3>{{ method.name }}</h3><p>{{ method.description }}</p></div>
-        </div>
-        <button v-if="method.qrEnabled && !isUnset(method)" class="qr-show-btn" type="button" @click="openQr(method)">
-          <i class="fa-solid fa-qrcode"></i> {{ t('support.showQr') }}
-        </button>
-        <p v-if="isUnset(method)" class="payment-unset">{{ t('support.methodUnset') }}</p>
-        <div v-else class="wallet-line">
-          <code>{{ method.value }}</code>
-          <button type="button" @click="useMethod(method)">
-            <i :class="method.actionType === 'link' ? 'fa-solid fa-arrow-up-right-from-square' : 'fa-regular fa-copy'"></i>
-            {{ method.actionType === 'link' ? t('common.open') : t('common.copy') }}
-          </button>
-        </div>
-      </article>
+  <aside id="support" class="support-section" :aria-label="t('support.paymentMethods')">
+    <div class="payment-list">
+      <DonationMethodRow v-for="method in methods" :key="method.id" :method="method"
+        @qr="openQr(method)" @activate="useMethod(method)" />
     </div>
 
     <dialog ref="dialog" class="qr-modal" :aria-label="t('support.qrCode')" @close="activeQr = null" @click="($event.target === dialog) && dialog?.close()">

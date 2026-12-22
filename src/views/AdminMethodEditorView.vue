@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { adminApi, requireAdminSession } from '../data/adminApi'
 import CustomSelect from '../components/CustomSelect.vue'
 import IconPicker from '../components/IconPicker.vue'
+import DonationMethodRow from '../components/DonationMethodRow.vue'
 import type { SiteMethod, SiteMethodCategory } from '../types'
 import { beginPageLoading } from '../data/pageLoading'
 
@@ -122,13 +123,8 @@ onMounted(loadEditor)
           <div><small>{{ editor.description || '联系方式说明' }}</small><strong>{{ editor.name || '显示名称' }}</strong></div>
           <b><i class="fa-solid fa-chevron-right"></i></b>
         </article>
-        <article v-else class="payment-card method-preview-card" :class="editor.methodKey">
-          <div class="payment-heading">
-            <span class="payment-icon"><i :class="editor.icon"></i></span>
-            <div><h2>{{ editor.name || '捐助方式' }}</h2><p>{{ editor.description || '网络或方式说明' }}</p></div>
-          </div>
-          <div class="wallet-line"><code>{{ editor.value || '公开收款地址或链接' }}</code><button type="button" tabindex="-1">预览</button></div>
-        </article>
+        <DonationMethodRow v-else class="method-preview-card"
+          :method="{ ...editor, name: editor.name || '捐助方式' }" inert />
       </section>
       <div class="admin-form-actions">
         <router-link class="work-btn" to="/admin">取消</router-link>

@@ -12,6 +12,7 @@ const options: Array<{ code: Locale; label: string; short: string }> = [
 ]
 
 const current = computed(() => options.find((o) => o.code === locale.value) || options[0])
+const trigger = ref<HTMLButtonElement | null>(null)
 const open = ref(false)
 const switching = ref(false)
 const error = ref('')
@@ -19,9 +20,14 @@ const error = ref('')
 function toggle() {
   open.value = !open.value
 }
+function closeMenu(restoreFocus = false) {
+  open.value = false
+  if (restoreFocus) trigger.value?.focus()
+}
 async function choose(code: Locale) {
-  if (switching.value || code === locale.value) {
-    open.value = false
+  if (switching.value) return
+  if (code === locale.value) {
+    closeMenu(true)
     return
   }
   const finishLoading = beginPageLoading()
@@ -29,7 +35,7 @@ async function choose(code: Locale) {
   error.value = ''
   try {
     await setLocale(code)
-    open.value = false
+    closeMenu(true)
   } catch (requestError) {
     error.value = requestError instanceof Error ? requestError.message : t('language.failed')
   } finally {
@@ -43,21 +49,26 @@ async function choose(code: Locale) {
   <div class="locale-switcher" :class="{ open }">
     <div v-if="open" class="lang-backdrop" @click="open = false"></div>
     <button
+      ref="trigger"
       class="locale-switcher-trigger"
       type="button"
       :aria-label="t('language.label')"
+      aria-controls="site-language-menu"
       :aria-expanded="open"
       @click="toggle"
-      @keydown.esc="open = false"
+      @keydown.esc="closeMenu(true)"
     >
-      <i class="fa-solid fa-globe" aria-hidden="true"></i><span>{{ current.label }}</span><i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
+      <span class="locale-full">{{ current.label }}</span>
+      <span class="locale-short" aria-hidden="true">{{ current.short }}</span>
+      <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
     </button>
     <Transition name="dropdown-pop">
       <div
         v-if="open"
+        id="site-language-menu"
         class="locale-switcher-menu"
         role="menu"
-        @keydown.esc="open = false"
+        @keydown.esc="closeMenu(true)"
       >
         <button
           v-for="o in options"
@@ -70,8 +81,8 @@ async function choose(code: Locale) {
         >
           {{ o.label }}
         </button>
+        <p v-if="error" class="locale-switcher-error" role="alert">{{ error }}</p>
       </div>
     </Transition>
-    <p v-if="error" class="locale-switcher-error" role="alert">{{ error }}</p>
   </div>
 </template>

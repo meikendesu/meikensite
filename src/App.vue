@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import SiteNavigation from './components/SiteNavigation.vue'
 import SiteFooter from './components/SiteFooter.vue'
+import LocaleSwitcher from './components/LocaleSwitcher.vue'
 import { locale, t } from './i18n'
 import { finishInitialPageLoading, pageLoading } from './data/pageLoading'
 
@@ -35,6 +36,7 @@ onMounted(() => window.requestAnimationFrame(() => {
           :aria-current="activePage === 'projects' ? 'page' : undefined">{{ t('common.projectList') }}</router-link>
         <router-link to="/about" :class="{ current: activePage === 'about' }"
           :aria-current="activePage === 'about' ? 'page' : undefined">{{ t('home.about') }}</router-link>
+        <LocaleSwitcher :key="route.path" />
       </nav>
     </div>
   </header>

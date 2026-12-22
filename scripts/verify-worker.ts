@@ -422,6 +422,9 @@ assert.equal(aboutPage.status, 200, '/about 状态码')
 const aboutPageBody = await aboutPage.text()
 assert.match(aboutPageBody, /<aside id="support" class="support-section"/, '关于页预渲染捐助侧栏')
 assert.ok(aboutPageBody.includes(donationMethodRow.description), '捐助侧栏应使用真实捐助数据')
+const donationMarkup = aboutPageBody.match(/<aside id="support".*?<\/aside>/s)?.[0]
+assert.ok(donationMarkup)
+assert.ok(!donationMarkup.includes(donationMethodRow.value), '捐助地址保存在数据中，界面只显示图标操作')
 
 const projectsPage = await request('/projects-list')
 assert.equal(projectsPage.status, 200, '/projects-list 状态码')

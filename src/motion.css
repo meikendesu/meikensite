@@ -24,11 +24,11 @@
 :where(.hero-actions, .text-action, .more-projects, .page-actions, .admin-header-actions) i {
   transition: transform .28s cubic-bezier(.22,1,.36,1);
 }
-.featured-project, .work-card, .payment-card, .contact-row {
+.featured-project, .work-card, .contact-row {
   transition: transform .32s cubic-bezier(.22,1,.36,1), box-shadow .32s, background .24s;
 }
 .featured-project > img, .project-card-cover { transition: transform .65s cubic-bezier(.22,1,.36,1); }
-.contact-row .row-icon, .payment-icon { transition: transform .32s cubic-bezier(.22,1,.36,1); }
+.contact-row .row-icon { transition: transform .32s cubic-bezier(.22,1,.36,1); }
 .locale-switcher-trigger .fa-chevron-down { transition: transform .25s; }
 .locale-switcher.open .locale-switcher-trigger .fa-chevron-down { transform: rotate(180deg); }
 .dropdown-pop-enter-active, .dropdown-pop-leave-active { transition: opacity .2s ease, transform .25s cubic-bezier(.22,1,.36,1); transform-origin: top right; }
@@ -51,14 +51,12 @@
   .featured-project:hover > img, .work-card:hover .project-card-cover { transform: scale(1.025); }
   .contact-row:hover { transform: translateX(4px); }
   .contact-row:hover .row-icon { transform: rotate(-6deg) scale(1.08); }
-  .payment-card:hover { transform: translateY(-4px); box-shadow: 0 10px 25px rgba(40,70,110,.09); }
-  .payment-card:hover .payment-icon { transform: translateY(-2px) rotate(-5deg); }
 }
 @media (prefers-reduced-motion: reduce) {
   [data-motion-pending] { opacity: 1; }
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
-  .hero-art img, .featured-project:hover, .work-card:hover, .payment-card:hover, .contact-row:hover,
+  .hero-art img, .featured-project:hover, .work-card:hover, .contact-row:hover,
   .featured-project:hover > img, .work-card:hover .project-card-cover,
-  .sidebar-brand:hover .brand-mark, .sidebar-links a i, .contact-row .row-icon, .payment-icon,
+  .sidebar-brand:hover .brand-mark, .sidebar-links a i, .contact-row .row-icon,
   :where(button, .primary-button, .secondary-button, .work-btn, .admin-primary, .error-home):is(:hover,:active) { transform: none !important; }
 }

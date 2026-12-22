@@ -4,7 +4,6 @@ import { useRoute } from 'vue-router'
 import { SiteMethodStoreKey } from '../data/siteMethods'
 import { locale, t } from '../i18n'
 import type { SiteMethod } from '../types'
-import LocaleSwitcher from './LocaleSwitcher.vue'
 
 const store = inject(SiteMethodStoreKey)!
 const route = useRoute()
@@ -55,11 +54,6 @@ watch(locale, () => loadContacts(true))
           </template>
         </div>
         <p class="copyright">{{ t('home.footerCredit') }}<br />©2027 MEIKEN. All rights reserved.</p>
-      </div>
-      <div class="footer-tools">
-        <router-link to="/#contact">{{ t('home.contact') }}</router-link>
-        <router-link to="/about#support">{{ t('home.support') }}</router-link>
-        <LocaleSwitcher />
       </div>
       <p v-if="notice" class="form-message" role="status">{{ notice }}</p>
     </div>

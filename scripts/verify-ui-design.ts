@@ -17,7 +17,7 @@ try {
   }
   const methods = [
     { id: 1, category: 'contact', methodKey: 'email', name: '电子邮箱', description: '邮件联系', value: 'hello@example.com', actionType: 'email', icon: 'fa-regular fa-envelope', enabled: 1, qrEnabled: 0 },
-    { id: 2, category: 'donation', methodKey: 'support', name: '支持入口', description: '支持创作', value: 'https://example.com/support', actionType: 'link', icon: 'fa-solid fa-heart', enabled: 1, qrEnabled: 0 }
+    { id: 2, category: 'donation', methodKey: 'support', name: '支持入口', description: '支持创作', value: 'fixture-donation-address', actionType: 'crypto', icon: 'fa-solid fa-heart', enabled: 1, qrEnabled: 1 }
   ]
   const env = { DB: { prepare(sql: string) {
     let params: unknown[] = []
@@ -53,7 +53,10 @@ try {
   assert.equal(home.siteMethods.length, 1, '首页只预加载联系方式')
   assert.ok(!home.html.includes('id="support"'), '捐助区只在关于页展示')
   assert.match(home.html, /class="social-links".*?<a[^>]*aria-label="邮件联系"[^>]*><i class="fa-regular fa-envelope" aria-hidden="true"><\/i>/s)
-  assert.ok(home.html.includes('href="/about#support"'), '页脚的捐助入口指向关于页')
+  assert.match(home.html, /<header class="site-header".*?class="locale-switcher-trigger".*?<\/header>/s, '语言选择应位于公开页头')
+  const footer = home.html.match(/<footer class="site-footer".*?<\/footer>/s)?.[0] || ''
+  assert.ok(footer)
+  assert.doesNotMatch(footer, /href="\/#contact"|href="\/about#support"|locale-switcher/, '页脚仅保留社交图标和版权')
   assert.equal(home.aboutContent.introParagraph1, about.introParagraph1)
   for (const [path, target, hash] of [['/contact', '/', '#contact'], ['/support', '/about', '#support']]) {
     const { router } = createApp({ url: path })
@@ -87,7 +90,10 @@ try {
   assert.ok(aboutPage.html.includes(about.introParagraph1))
   assert.ok(aboutPage.html.includes('mailto:hello@example.com'))
   assert.match(aboutPage.html, /class="about-copy".*?开发者.*?<\/div><aside id="support" class="support-section"/s)
-  assert.ok(aboutPage.html.includes('https://example.com/support'), '关于页应渲染后台维护的捐助数据')
+  assert.ok(aboutPage.html.includes('支持创作'), '关于页应渲染后台维护的捐助方式')
+  assert.doesNotMatch(aboutPage.html, /fixture-donation-address|请我喝一杯咖啡吧|每一份小小的支持|support-heading/, '捐助区应隐藏地址和介绍文案')
+  assert.match(aboutPage.html, /class="qr-show-btn"[^>]*aria-label="展示二维码 · 支持入口"><i class="fa-solid fa-qrcode" aria-hidden="true"><\/i><\/button>/)
+  assert.match(aboutPage.html, /class="payment-action-btn"[^>]*aria-label="复制 · 支持入口"><i class="fa-regular fa-copy" aria-hidden="true"><\/i><\/button>/)
   assert.ok((await render('/support', undefined, env)).html.includes('支持创作'), '旧捐助路径预渲染关于页的捐助区')
   const detail = await render('/projects/real-project', undefined, env)
   assert.equal(hrefForLabel(detail.html, 'MEIKEN’s Site'), '/', '详情应保留主页入口')
