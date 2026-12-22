@@ -4,17 +4,14 @@ import { useRoute } from 'vue-router'
 import { SiteMethodStoreKey } from '../data/siteMethods'
 import { locale, t } from '../i18n'
 import { HomeContentKey } from '../data/home'
-import { DEFAULT_FOOTER_CONTENT } from '../content/home'
+import { resolveFooterContent } from '../content/home'
 import type { SiteMethod } from '../types'
 
 const store = inject(SiteMethodStoreKey)!
 const route = useRoute()
 const notice = ref('')
 const siteCopy = inject(HomeContentKey)!
-const footer = computed(() => siteCopy.value['zh-CN'] ?? siteCopy.value[locale.value] ?? DEFAULT_FOOTER_CONTENT)
-const credit = computed(() => footer.value.footerCredit === DEFAULT_FOOTER_CONTENT.footerCredit
-  ? t('home.footerCredit')
-  : footer.value.footerCredit)
+const footer = computed(() => resolveFooterContent(siteCopy.value['zh-CN'], locale.value, t('home.footerCredit')))
 const social = computed(() => store.methods.value.filter(method => method.category === 'contact' && method.enabled).map(method => ({
   method,
   label: method.name,
@@ -59,7 +56,7 @@ onMounted(loadContacts)
             </button>
           </template>
         </div>
-        <p class="copyright" style="overflow-wrap: anywhere">{{ credit }}<br />{{ footer.footerCopyright }}</p>
+        <p class="copyright" style="overflow-wrap: anywhere">{{ footer.footerCredit }}<br />{{ footer.footerCopyright }}</p>
       </div>
       <p v-if="notice" class="form-message" role="status">{{ notice }}</p>
     </div>

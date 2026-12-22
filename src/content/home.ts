@@ -1,3 +1,6 @@
+import type { Locale } from '../types'
+import { isLocale, LOCALE_OPTIONS } from './translationConfig'
+
 export const DEFAULT_FOOTER_CONTENT = {
   footerTitle: 'FOLLOW ME',
   footerCredit: '本网站由AI辅助制作',
@@ -18,7 +21,9 @@ export const DEFAULT_HOME_PAGE_CONTENT = {
 
 export const DEFAULT_HOME_CONTENT = { ...DEFAULT_HOME_PAGE_CONTENT, ...DEFAULT_FOOTER_CONTENT }
 export type HomePageContent = typeof DEFAULT_HOME_PAGE_CONTENT
-export type HomeContent = typeof DEFAULT_HOME_CONTENT
+export type FooterContent = typeof DEFAULT_FOOTER_CONTENT
+export type FooterTranslations = Partial<Record<Exclude<Locale, 'zh-CN'>, Partial<FooterContent>>>
+export type HomeContent = typeof DEFAULT_HOME_CONTENT & { footerTranslations?: FooterTranslations }
 
 export const HOME_CONTENT_FIELDS = [
   { key: 'bannerTitle', label: '首屏标题', maxLength: 100 },
@@ -38,13 +43,49 @@ export const FOOTER_CONTENT_FIELDS = [
   { key: 'footerCopyright', label: '版权文字', maxLength: 160 }
 ] as const satisfies ReadonlyArray<{ key: keyof typeof DEFAULT_FOOTER_CONTENT; label: string; maxLength: number }>
 
+export function resolveFooterContent(content: HomeContent | null | undefined, locale: Locale,
+  defaultCredit = DEFAULT_FOOTER_CONTENT.footerCredit): FooterContent {
+  const override = locale === 'zh-CN' ? undefined : content?.footerTranslations?.[locale]
+  const { footerTitle, footerCredit, footerCopyright } = content ?? DEFAULT_FOOTER_CONTENT
+  return {
+    footerTitle: override?.footerTitle ?? footerTitle,
+    footerCredit: override?.footerCredit ?? (footerCredit === DEFAULT_FOOTER_CONTENT.footerCredit ? defaultCredit : footerCredit),
+    footerCopyright: override?.footerCopyright ?? footerCopyright
+  }
+}
+
 export function validateHomeContent(body: Record<string, unknown> | null | undefined) {
-  const content = { ...DEFAULT_HOME_CONTENT }
+  const content: HomeContent = { ...DEFAULT_HOME_CONTENT }
   for (const { key, label, maxLength } of [...HOME_CONTENT_FIELDS, ...FOOTER_CONTENT_FIELDS]) {
     const value = body?.[key]
     if (typeof value !== 'string' || !value.trim()) return { error: `${label}不能为空。` }
     if (value.trim().length > maxLength) return { error: `${label}最多 ${maxLength} 个字符。` }
     content[key] = value.trim()
+  }
+
+  const translations = body?.footerTranslations
+  if (translations !== undefined) {
+    if (!translations || typeof translations !== 'object' || Array.isArray(translations)) {
+      return { error: '页脚多语言文案格式无效。' }
+    }
+    const overrides: FooterTranslations = {}
+    for (const [code, fields] of Object.entries(translations)) {
+      if (!isLocale(code) || code === 'zh-CN' || !fields || typeof fields !== 'object' || Array.isArray(fields)) {
+        return { error: '页脚多语言文案格式无效。' }
+      }
+      const localeLabel = LOCALE_OPTIONS.find(option => option.code === code)?.label
+      const copy: Partial<FooterContent> = {}
+      for (const { key, label, maxLength } of FOOTER_CONTENT_FIELDS) {
+        const value: unknown = fields[key]
+        if (value === undefined) continue
+        if (typeof value !== 'string' || value.trim().length > maxLength) {
+          return { error: `${localeLabel}的${label}最多 ${maxLength} 个字符。` }
+        }
+        if (value.trim()) copy[key] = value.trim()
+      }
+      if (Object.keys(copy).length) overrides[code] = copy
+    }
+    if (Object.keys(overrides).length) content.footerTranslations = overrides
   }
   return { content }
 }

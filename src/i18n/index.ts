@@ -1,20 +1,15 @@
 import { ref, shallowReactive } from 'vue'
 import { UI_MESSAGES_ZH_CN, type TranslationObject, type TranslationValue } from '../content/uiMessages'
-import { versionedTranslationUrl } from '../content/translationConfig'
+import { isLocale, versionedTranslationUrl } from '../content/translationConfig'
 import type { Locale } from '../types'
 
 const STORAGE_KEY = 'meiken-locale'
-const SUPPORTED_LOCALES: Locale[] = ['zh-CN', 'zh-TW', 'en', 'ja']
 const translatedMessages = shallowReactive<Partial<Record<Locale, TranslationObject>>>({
   'zh-CN': UI_MESSAGES_ZH_CN
 })
 
 // SSR 始终输出简体中文源内容，避免首屏渲染期间调用 AI 或产生 hydration 差异。
 export const locale = ref<Locale>('zh-CN')
-
-export function isLocale(value: string): value is Locale {
-  return SUPPORTED_LOCALES.includes(value as Locale)
-}
 
 export function initLocale() {
   locale.value = 'zh-CN'

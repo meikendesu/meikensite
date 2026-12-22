@@ -4,10 +4,10 @@ import QRCode from 'qrcode'
 import { ConverterFactory } from 'opencc-js/core'
 import { from as openccFrom, to as openccTo } from 'opencc-js/preset/cn2t'
 import type { AboutContent, Locale } from './src/types'
-import { DEFAULT_HOME_CONTENT, FOOTER_CONTENT_FIELDS, validateHomeContent, type HomeContent } from './src/content/home'
+import { DEFAULT_HOME_CONTENT, FOOTER_CONTENT_FIELDS, resolveFooterContent, validateHomeContent, type HomeContent } from './src/content/home'
 import { readHomeContent, saveHomeContent } from './src/data/homeContentDb'
 import { UI_MESSAGES_ZH_CN, type TranslationObject, type TranslationValue } from './src/content/uiMessages'
-import { TRANSLATION_VERSION } from './src/content/translationConfig'
+import { isLocale, TRANSLATION_VERSION } from './src/content/translationConfig'
 
 const INITIAL_PASSWORD = '123456'
 // Cloudflare Workers Web Crypto currently caps PBKDF2 at 100,000 iterations.
@@ -24,7 +24,6 @@ const MAX_COVER_BYTES = 10_000_000
 const COVER_CONTENT_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/avif'])
 const TURNSTILE_SITE_KEY = '0x4AAAAAAESUPQBRhDhcPH_1'
 const TRANSLATION_MODEL = '@cf/qwen/qwen3-30b-a3b-fp8' as const
-const SUPPORTED_LOCALES: Locale[] = ['zh-CN', 'zh-TW', 'en', 'ja']
 const TARGET_LOCALES: Locale[] = ['zh-TW', 'en', 'ja']
 const encoder = new TextEncoder()
 const convertToTraditionalTaiwan = ConverterFactory(openccFrom.cn, openccTo.twp)
@@ -363,10 +362,6 @@ async function getAboutContent(db: D1Database, locale: string) {
   return row ? normalizeAboutContent(row) : null
 }
 
-function isLocale(value: string): value is Locale {
-  return SUPPORTED_LOCALES.includes(value as Locale)
-}
-
 function validateAboutContent(body: Record<string, unknown>) {
   const facts = Array.isArray(body.facts) ? body.facts.map((item) => ({
     label: String((item as Record<string, unknown>)?.label || '').trim(),
@@ -702,9 +697,9 @@ async function prewarmAboutTranslations(db: D1Database, ai: Ai) {
 
 async function translateHomeForLocale(db: D1Database, ai: Ai, content: HomeContent, targetLocale: Locale) {
   if (targetLocale === 'zh-CN') return content
-  const { footerTitle, footerCredit, footerCopyright, ...homeCopy } = content
+  const { footerTitle, footerCredit, footerCopyright, footerTranslations, ...homeCopy } = content
   const translated = await translatedWithCache(db, ai, 'home', 'main', targetLocale, homeCopy, 'public homepage headlines and button labels')
-  return { ...translated, footerTitle, footerCredit, footerCopyright }
+  return { ...translated, ...resolveFooterContent(content, targetLocale) }
 }
 
 async function prewarmSiteMethodTranslations(db: D1Database, ai: Ai, category: string) {
@@ -1235,10 +1230,11 @@ async function handleApi(request: Request, env: Env, pathname: string, ctx: Exec
   if (request.method === 'POST' && pathname === '/api/admin/home') {
     const body = await readJson(request)
     const missingFooterFields = FOOTER_CONTENT_FIELDS.filter(({ key }) => !Object.hasOwn(body ?? {}, key))
-    if (missingFooterFields.length && body && typeof body === 'object') {
+    if (body && typeof body === 'object' && (missingFooterFields.length || !Object.hasOwn(body, 'footerTranslations'))) {
       // 旧版编辑器提交首页字段时，保留现有页脚文案。
-      const saved = await readHomeContent(env.DB) || DEFAULT_HOME_CONTENT
+      const saved: HomeContent = await readHomeContent(env.DB) || DEFAULT_HOME_CONTENT
       for (const { key } of missingFooterFields) body[key] = saved[key]
+      if (!Object.hasOwn(body, 'footerTranslations')) body.footerTranslations = saved.footerTranslations
     }
     const { content, error } = validateHomeContent(body)
     if (!content) return json({ error }, 400)

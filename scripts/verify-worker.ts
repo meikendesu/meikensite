@@ -633,6 +633,8 @@ const saveHome = (content: Partial<HomeContent>) => adminRequest('/api/admin/hom
 })
 assert.equal((await saveHome({ ...DEFAULT_HOME_CONTENT, bannerTitle: '   ' })).status, 400, '空白标题应拒绝保存')
 assert.equal((await saveHome({ ...DEFAULT_HOME_CONTENT, viewAbout: '长'.repeat(37) })).status, 400, '超长按钮文案应拒绝保存')
+assert.equal((await saveHome({ ...DEFAULT_HOME_CONTENT, footerTranslations: { en: { footerTitle: 'x'.repeat(61) } } })).status, 400, '其他语言的页脚字段也校验长度')
+assert.equal((await saveHome({ ...DEFAULT_HOME_CONTENT, footerTranslations: { ja: [] } } as unknown as HomeContent)).status, 400, '拒绝无效的页脚语言数据')
 assert.equal(hasHomeTable, false, '无效提交不创建表')
 const changedHome = {
   ...DEFAULT_HOME_CONTENT,
@@ -640,8 +642,13 @@ const changedHome = {
   aboutTileTitle: '新版关于入口',
   footerTitle: '关注作者 <示例>',
   footerCredit: '由站长制作',
-  footerCopyright: '©2028 MEIKEN. All rights reserved.'
-}
+  footerCopyright: '©2028 MEIKEN. All rights reserved.',
+  footerTranslations: {
+    'zh-TW': { footerTitle: '追蹤作者', footerCopyright: '©2028 版權所有' },
+    en: { footerTitle: 'Find me online', footerCredit: 'Made by the site owner', footerCopyright: '©2028 English original' },
+    ja: { footerTitle: 'フォローする' }
+  }
+} satisfies HomeContent
 assert.deepEqual(await (await saveHome(changedHome)).json(), { content: changedHome }, '首页发布结果')
 await Promise.all(adminBackgroundTasks)
 assert.deepEqual(await (await adminRequest('/api/admin/home')).json(), { content: changedHome }, '重新打开后台应读到已保存文案')
@@ -656,13 +663,24 @@ for (const pathname of ['/', '/about', '/projects-list', '/projects/wawawa']) {
 }
 const translatedHome = await (await request('/api/home?locale=en', false)).json() as { content: HomeContent }
 assert.equal(translatedHome.content.aboutTileTitle, '[en] 新版关于入口', '已保存的首页文案支持翻译')
-assert.equal(translatedHome.content.footerTitle, changedHome.footerTitle, '自定义页脚标题保留原文')
-assert.equal(translatedHome.content.footerCopyright, changedHome.footerCopyright, '自定义版权保留原文')
+for (const [locale, overrides] of Object.entries(changedHome.footerTranslations)) {
+  const { content } = await (await request(`/api/home?locale=${locale}`, false)).json() as { content: HomeContent }
+  assert.equal(content.footerTitle, overrides.footerTitle, `${locale} 页脚显示手动标题`)
+  assert.equal(content.footerCredit, 'footerCredit' in overrides ? overrides.footerCredit : changedHome.footerCredit, `${locale} 页脚说明支持回退`)
+  assert.equal(content.footerCopyright, 'footerCopyright' in overrides ? overrides.footerCopyright : changedHome.footerCopyright, `${locale} 页脚版权支持回退`)
+}
 const updatedHome = { ...changedHome, bannerTitle: '再次编辑的首页标题' }
 const legacyPayload = Object.fromEntries(Object.entries(updatedHome).filter(([key]) => !key.startsWith('footer')))
 assert.equal((await saveHome(legacyPayload)).status, 200, '旧版编辑器仍可保存首页文案')
 await Promise.all(adminBackgroundTasks)
 assert.deepEqual(await (await request('/api/home', false)).json(), { content: updatedHome }, '旧版提交应保留已保存的全站页脚')
+const aiCallsBeforeFooterUpdate = aiCalls
+assert.equal((await saveHome({ ...updatedHome, footerTranslations: { en: { footerTitle: '   ' } } })).status, 200, '清空其他语言可恢复回退')
+await Promise.all(adminBackgroundTasks)
+const clearedFooter = await (await request('/api/home?locale=en', false)).json() as { content: HomeContent }
+assert.equal(clearedFooter.content.footerTitle, changedHome.footerTitle)
+assert.equal(clearedFooter.content.footerCopyright, changedHome.footerCopyright)
+assert.equal(aiCalls, aiCallsBeforeFooterUpdate, '单独修改页脚可继续复用首页自动翻译缓存')
 // 升级前保存的首页 JSON 没有页脚字段，仍应读取原有首页和默认页脚。
 homeContentJson = JSON.stringify(legacyPayload)
 assert.deepEqual(await (await adminRequest('/api/admin/home')).json(), {

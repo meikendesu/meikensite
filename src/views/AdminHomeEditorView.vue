@@ -1,10 +1,13 @@
 <script setup lang="ts">
-import { inject, onMounted, ref } from 'vue'
+import { computed, inject, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import CustomSelect from '../components/CustomSelect.vue'
 import { HOME_CONTENT_FIELDS, FOOTER_CONTENT_FIELDS, type HomeContent } from '../content/home'
+import { isLocale, LOCALE_OPTIONS } from '../content/translationConfig'
 import { adminApi, requireAdminSession } from '../data/adminApi'
 import { HomeContentKey } from '../data/home'
 import { beginPageLoading } from '../data/pageLoading'
+import type { Locale } from '../types'
 
 const router = useRouter()
 const homeContent = inject(HomeContentKey)!
@@ -12,6 +15,20 @@ const editor = ref<HomeContent | null>(null)
 const error = ref('')
 const loading = ref(true)
 const saving = ref(false)
+const footerLocale = ref<Locale>('zh-CN')
+const footerLocaleOptions = LOCALE_OPTIONS.map(({ code, label }) => ({ value: code, label }))
+const footerCopy = computed(() => footerLocale.value === 'zh-CN'
+  ? editor.value
+  : editor.value?.footerTranslations?.[footerLocale.value])
+
+function selectFooterLocale(value: string | number) {
+  if (!editor.value || typeof value !== 'string' || !isLocale(value)) return
+  if (value !== 'zh-CN') {
+    const translations = (editor.value.footerTranslations ??= {})
+    translations[value] ??= {}
+  }
+  footerLocale.value = value
+}
 
 onMounted(async () => {
   const finishLoading = beginPageLoading()
@@ -54,7 +71,7 @@ async function saveContent() {
     </header>
     <p v-if="loading" class="form-message">正在加载首页文案…</p>
     <form v-else-if="editor" class="admin-panel admin-editor" @submit.prevent="saveContent">
-      <p class="admin-help admin-translation-help">首页文案按访客选择的语言自动翻译。自定义页脚文案在所有语言中使用你填写的原文。</p>
+      <p class="admin-help admin-translation-help">首页文案按访客选择的语言自动翻译。</p>
       <div class="admin-fields-grid">
         <label v-for="field in HOME_CONTENT_FIELDS" :key="field.key">
           {{ field.label }}
@@ -64,9 +81,18 @@ async function saveContent() {
       <section class="admin-about-facts" aria-labelledby="admin-footer-title">
         <h2 id="admin-footer-title">全站页脚</h2>
         <div class="admin-fields-grid">
+          <label>
+            页脚语言
+            <CustomSelect :model-value="footerLocale" :options="footerLocaleOptions" aria-label="页脚语言"
+              @update:model-value="selectFooterLocale" />
+          </label>
+        </div>
+        <p class="admin-help">切换语言后可继续编辑，保存时会提交所有版本。其他语言的字段留空时沿用默认显示。</p>
+        <div v-if="footerCopy" :key="footerLocale" class="admin-fields-grid">
           <label v-for="field in FOOTER_CONTENT_FIELDS" :key="field.key">
             {{ field.label }}
-            <input v-model.trim="editor[field.key]" :maxlength="field.maxLength" required />
+            <input v-model.trim="footerCopy[field.key]" :maxlength="field.maxLength"
+              :required="footerLocale === 'zh-CN'" :lang="footerLocale" />
           </label>
         </div>
       </section>

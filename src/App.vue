@@ -9,6 +9,7 @@ import { finishInitialPageLoading, pageLoading } from './data/pageLoading'
 import { HomeContentKey } from './data/home'
 import { versionedTranslationUrl } from './content/translationConfig'
 import type { HomeContent } from './content/home'
+import type { Locale } from './types'
 
 const route = useRoute()
 const ready = ref(false)
@@ -22,23 +23,27 @@ const activePage = computed(() => {
 watch(locale, () => {
   if (typeof route.meta.titleKey === 'string') document.title = t(route.meta.titleKey)
 })
-async function loadSiteCopy() {
-  if (isAdmin.value) return
-  const requestedLocale = locale.value
+async function loadSiteCopy(requestedLocale: Locale) {
   const cache = siteCopy.value
   if (cache[requestedLocale] !== undefined) return
   try {
     const response = await fetch(versionedTranslationUrl(`/api/home?locale=${encodeURIComponent(requestedLocale)}`))
     if (!response.ok) return
     const { content } = await response.json() as { content: HomeContent | null }
-    if (siteCopy.value === cache && locale.value === requestedLocale) cache[requestedLocale] = content
+    if (siteCopy.value === cache) cache[requestedLocale] = content
   } catch {
     // 继续显示已加载的文案或对应语言的默认文字。
   }
 }
-watch([isAdmin, locale], loadSiteCopy)
+function loadPublicCopy() {
+  if (isAdmin.value) return
+  // 页脚各语言的手动文案随源内容返回，无需等待首页的自动翻译。
+  void loadSiteCopy('zh-CN')
+  if (locale.value !== 'zh-CN') void loadSiteCopy(locale.value)
+}
+watch([isAdmin, locale], loadPublicCopy)
 onMounted(() => {
-  void loadSiteCopy()
+  loadPublicCopy()
   window.requestAnimationFrame(() => {
     finishInitialPageLoading()
     ready.value = true
