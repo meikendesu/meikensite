@@ -129,16 +129,21 @@ async function loadInitialAbout(url: string, env?: Env): Promise<AboutContent | 
 async function loadInitialSiteMethods(url: string, env?: Env): Promise<SiteMethod[]> {
   if (!env?.DB) return []
   const pathname = new URL(url, 'https://example.invalid').pathname
-  const category: SiteMethodCategory | null = pathname === '/contact' ? 'contact' : pathname === '/support' ? 'donation' : null
-  if (!category && pathname !== '/') return []
-  // 首页同时预加载两组真实内容，避免首屏为空或等待客户端请求。
+  const isProjectPage = pathname === '/projects-list' || pathname === '/projects' || pathname.startsWith('/projects/')
+  if (pathname !== '/' && pathname !== '/about' && !isProjectPage) return []
+  // 公开页的页脚使用真实联系方式。首页同时预加载捐助数据。
+  const category: SiteMethodCategory | null = pathname === '/' ? null : 'contact'
   const query = env.DB.prepare(
     `SELECT id, category, method_key AS methodKey, name, description, value, icon,
       action_type AS actionType, qr_enabled AS qrEnabled, is_enabled AS enabled,
       sort_order AS sortOrder
      FROM site_methods WHERE ${category ? 'category = ? AND ' : ''}is_enabled = 1 ORDER BY sort_order, id`
   )
-  const result = await (category ? query.bind(category) : query).all<SiteMethodRow>()
+  const result = await (category ? query.bind(category) : query).all<SiteMethodRow>().catch(error => {
+    // 子页的页脚允许稍后重试，与正文的服务端渲染独立。
+    if (category) return { results: [] as SiteMethodRow[] }
+    throw error
+  })
   return result.results.map((method) => ({
     ...method,
     qrEnabled: Boolean(method.qrEnabled),
@@ -151,7 +156,7 @@ export async function render(url: string, request?: Request, env?: Env) {
   initLocale()
 
   const pathname = new URL(url, 'https://example.invalid').pathname
-  const contentUrl = ['/about', '/contact', '/support'].includes(pathname) ? '/' : url
+  const contentUrl = ['/contact', '/support'].includes(pathname) ? '/' : url
 
   const [{ projects, pagination: projectPagination }, siteMethods, aboutContent] = await Promise.all([
     loadInitialProjects(contentUrl, env),

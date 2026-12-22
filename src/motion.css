@@ -45,7 +45,6 @@
 @media (hover: hover) and (pointer: fine) {
   .sidebar-brand:hover .brand-mark { transform: rotate(-8deg) scale(1.08); }
   .sidebar-links a:hover i { transform: translateY(-2px) scale(1.1); }
-  :where(.primary-button, .secondary-button, .work-btn, .admin-primary, .error-home):hover { transform: translateY(-2px); box-shadow: 0 8px 22px rgba(0,100,220,.16); }
   :where(.primary-button, .secondary-button, .work-btn, .admin-primary, .error-home):active { transform: scale(.96); }
   :where(.hero-actions a, .more-projects a, .text-action):hover i { transform: translateX(4px); }
   .featured-project:hover, .work-card:hover { transform: translateY(-5px); box-shadow: 0 16px 38px rgba(40,70,110,.12); }

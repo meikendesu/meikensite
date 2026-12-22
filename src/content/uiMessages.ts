@@ -32,6 +32,15 @@ export const UI_MESSAGES_ZH_CN: TranslationObject = {
     copied: '已复制。'
   },
   home: {
+    bannerTitle: 'MEIKENです',
+    bannerSubtitle: '一个不正经的???',
+    latestProject: '最新项目',
+    viewLatest: '查看最新项目',
+    browseProjects: '浏览全部项目',
+    aboutTileTitle: '谁这么神秘?',
+    aboutTileSubtitle: '想视奸我么',
+    viewAbout: '去看看',
+    footerCredit: '本网站由AI辅助制作',
     hello: '你好，',
     iAm: '我是',
     subtitle: '持续记录想法、作品和日常灵感。',
@@ -50,6 +59,9 @@ export const UI_MESSAGES_ZH_CN: TranslationObject = {
     noProjects: '新的作品正在路上。'
   },
   projects: {
+    allTags: '全部',
+    filterLabel: '按标签筛选',
+    pageFilterLabel: '筛选当前页的项目',
     title1: '我正在开发/参与',
     title2: '的项目。',
     pagination: '项目分页',
@@ -96,10 +108,10 @@ export const UI_MESSAGES_ZH_CN: TranslationObject = {
   },
   about: { loadFailed: '关于页面内容加载失败。' },
   docTitle: {
-    home: 'MEIKEN',
-    about: '关于我 · MEIKEN',
-    projects: '我的项目 · MEIKEN',
-    detail: '项目详情 · MEIKEN',
+    home: 'MEIKEN’s Site',
+    about: '关于我 · MEIKEN’s Site',
+    projects: '项目列表 · MEIKEN’s Site',
+    detail: '项目详情 · MEIKEN’s Site',
     contact: '联系我 · MEIKEN',
     support: '捐助我 · MEIKEN',
     error500: '500 · 服务器错误',

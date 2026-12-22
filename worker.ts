@@ -1409,14 +1409,25 @@ function renderSiteChallenge() {
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="robots" content="noindex,nofollow">
-  <title>访问验证 · MEIKEN</title>
+  <title>访问验证 · MEIKEN’s Site</title>
   <style>
-    :root{color-scheme:light;font-family:"Noto Sans CJK","Noto Sans",system-ui,sans-serif;background:#f5f7fa;color:#1d1d1f}
-    *{box-sizing:border-box}body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:24px;background:radial-gradient(ellipse at 65% 15%,#e2efff 0,#f5f7fa 65%)}
-    main{width:min(100%,450px);padding:40px 30px;border:1px solid #fff;border-radius:28px;background:rgba(255,255,255,.82);box-shadow:0 16px 60px rgba(40,65,100,.08);text-align:center;backdrop-filter:blur(24px)}
-    .mark{display:grid;place-items:center;width:64px;height:64px;margin:0 auto 26px;border-radius:20px;background:#e5f0ff;color:#007aff;font-size:29px;font-weight:750;letter-spacing:-.06em}
-    h1{margin:0;font-size:clamp(24px,7vw,30px);font-weight:650;letter-spacing:-.04em;line-height:1.35}p{margin:16px 0 26px;color:#667085;line-height:1.8}.widget{min-height:65px;display:flex;justify-content:center;align-items:center}.status{min-height:24px;margin:22px 0 0;font-size:13px;color:#667085}.status[data-error="true"]{color:#c53030}
-    noscript{display:block;margin-top:18px;color:#c53030;font-size:14px}@media(max-width:420px){body{padding:16px}main{padding:30px 14px;border-radius:24px}}
+    :root{color-scheme:light dark;--bg:#fff;--fg:#000;--mute:#595959;--error:#a62626;font-family:system-ui,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--fg)}
+    @media(prefers-color-scheme:dark){:root{--bg:#0e0e10;--fg:#f4f4f4;--mute:#a0a0a0;--error:#ff9b9b}}
+    *{box-sizing:border-box}
+    body{margin:0;padding:env(safe-area-inset-top,0px) clamp(10px,6.7vw,128px) env(safe-area-inset-bottom,0px)}
+    header,main{width:min(100%,1664px);margin-inline:auto}
+    header{padding-block:32px 16px}
+    header span{display:inline-block;padding:0 24px 16px;border-bottom:1px solid var(--fg);font-size:clamp(16px,1.25vw,24px);font-weight:600}
+    main{padding-block:clamp(24px,2.5vw,48px)}
+    .banner{padding:clamp(24px,3.3vw,64px);background:#15171d;color:#fff}
+    h1{margin:0;font-size:clamp(32px,3.4vw,64px);font-weight:600;line-height:1.15}
+    p{margin:12px 0 0;line-height:1.7}
+    .widget{min-height:65px;margin-top:24px}
+    .status{min-height:24px;margin:12px 0 0;font-size:14px;color:var(--mute)}
+    .status[data-error="true"],noscript{color:var(--error)}
+    noscript{display:block;margin-top:18px;font-size:14px}
+    @media(max-width:820px){header{padding-block:16px 0}header span{padding:0 10px 12px}}
+    @media(max-width:345px){body{padding-inline:10px}}
   </style>
   <script>
     window.onSiteChallengeReady=function(){
@@ -1436,10 +1447,12 @@ function renderSiteChallenge() {
   <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&amp;onload=onSiteChallengeReady" async defer></script>
 </head>
 <body>
+  <header><span>MEIKEN’s Site</span></header>
   <main aria-labelledby="challenge-title">
-    <div class="mark" aria-hidden="true">MK</div>
-    <h1 id="challenge-title">请先完成人机验证</h1>
-    <p>验证通过后将自动加载网站内容。</p>
+    <div class="banner">
+      <h1 id="challenge-title">请先完成人机验证</h1>
+      <p>验证通过后将自动加载网站内容。</p>
+    </div>
     <div id="site-challenge" class="widget" aria-label="Cloudflare 人机验证"></div>
     <div id="challenge-status" class="status" role="status" aria-live="polite">正在加载验证组件…</div>
     <noscript>请启用 JavaScript 后刷新页面。</noscript>

@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed, inject, onMounted, ref, watch } from 'vue'
+import SiteBanner from '../components/SiteBanner.vue'
 import { locale, t } from '../i18n'
 import { AboutStoreKey } from '../data/about'
 import { beginPageLoading } from '../data/pageLoading'
 
 const store = inject(AboutStoreKey)!
+defineProps<{ embedded?: boolean }>()
 const loadError = ref('')
 const content = computed(() => store.getAbout(locale.value))
 
@@ -25,19 +27,27 @@ watch(locale, loadContent)
 </script>
 
 <template>
-  <section id="about" class="home-section about-section" aria-labelledby="about-title">
-    <h2 id="about-title">{{ t('home.about') }}</h2>
-    <template v-if="content">
-      <div class="about-intro">
-        <div><h3>{{ content.heroTitleLine1 }}<br />{{ content.heroTitleLine2 }}</h3><p v-if="content.heroCopy" class="about-caption">{{ content.heroCopy }}</p></div>
-        <div class="about-prose"><h4>{{ content.introHeading }}</h4><p>{{ content.introParagraph1 }}</p><p v-if="content.introParagraph2">{{ content.introParagraph2 }}</p></div>
+  <component :is="embedded ? 'section' : 'main'" :id="embedded ? 'about' : 'main'"
+    :class="embedded ? 'home-section about-section' : 'site-wrap public-main'" :tabindex="embedded ? undefined : -1">
+    <SiteBanner v-if="!embedded" :title="t('home.about')" :subtitle="t('home.bannerSubtitle')" />
+    <h2 v-else>{{ t('home.about') }}</h2>
+    <div v-if="content" class="content-columns">
+      <div>
+        <h2>{{ content.introHeading }}</h2>
+        <p>{{ content.introParagraph1 }}</p>
+        <p v-if="content.introParagraph2">{{ content.introParagraph2 }}</p>
+        <h2 v-if="content.heroTitleLine1 || content.heroTitleLine2">{{ content.heroTitleLine1 }}{{ content.heroTitleLine2 }}</h2>
+        <p v-if="content.heroCopy">{{ content.heroCopy }}</p>
       </div>
-      <div class="facts-list">
-        <div v-for="(fact, index) in content.facts" :key="`${index}-${fact.label}`">
-          <span>{{ fact.label }}</span><b>{{ fact.value }}</b>
-        </div>
-      </div>
-    </template>
+      <aside class="content-side">
+        <dl v-if="content.facts.length" class="detail-facts">
+          <div v-for="(fact, index) in content.facts" :key="`${index}-${fact.label}`">
+            <dt>{{ fact.label }}</dt><dd>{{ fact.value }}</dd>
+          </div>
+        </dl>
+        <router-link class="outline-button" to="/projects-list">{{ t('home.browseProjects') }}</router-link>
+      </aside>
+    </div>
     <p v-if="loadError" class="form-message error" role="alert">{{ loadError }} <button class="text-button" type="button" @click="loadContent">{{ t('common.retry') }}</button></p>
-  </section>
+  </component>
 </template>

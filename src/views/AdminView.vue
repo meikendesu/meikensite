@@ -273,7 +273,7 @@ onMounted(async () => {
     <template v-else-if="status === 'ready'">
       <section id="admin-about" class="admin-panel">
         <div class="admin-section-title">
-          <div><h2>关于内容</h2><p class="admin-help">在主页的“关于我”区块展示；其他语言按需翻译。</p></div>
+          <div><h2>关于内容</h2><p class="admin-help">在“关于我”页面展示，支持按需翻译。</p></div>
           <router-link class="work-btn" to="/admin/about">编辑关于页面</router-link>
         </div>
       </section>

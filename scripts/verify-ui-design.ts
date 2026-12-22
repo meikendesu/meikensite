@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { createServer } from 'vite'
 
-// 使用真实 Vue SSR 和路由验证整合行为，不将 CSS 写法当成产品行为。
+// 使用真实 Vue SSR 和路由验证界面仍能读取后台内容。
 const server = await createServer({ server: { middlewareMode: true }, appType: 'custom' })
 try {
   const { render } = await server.ssrLoadModule('/src/entry-server.ts')
@@ -37,21 +37,22 @@ try {
     }
   } } }
   const home = await render('/', undefined, env)
+  assert.ok(!home.html.includes('class="page-loading"'), '首页 SSR 已有正文时不应覆盖加载提示')
   let previous = -1
-  for (const id of ['home', 'about', 'projects', 'contact', 'support']) {
+  for (const id of ['home', 'projects', 'about', 'contact', 'support']) {
     const position = home.html.indexOf(`id="${id}"`)
     assert.ok(position > previous, `主页应依次渲染 ${id} 区块`)
     previous = position
   }
-  for (const text of ['后台维护的介绍正文。', '后台项目', 'mailto:hello@example.com', 'https://example.com/support', '查看更多项目']) {
+  for (const text of ['MEIKENです', '最新项目', '后台维护的介绍正文。', '后台项目', 'mailto:hello@example.com', 'https://example.com/support', '浏览全部项目', 'FOLLOW ME']) {
     assert.ok(home.html.includes(text), `首页 SSR 应提供真实内容及入口：${text}`)
   }
-  assert.ok(home.html.includes('href="/projects-list"'), '查看更多项目应进入新的独立列表路径')
+  assert.ok(home.html.includes('href="/projects-list"'), '浏览全部项目应进入独立列表路径')
   assert.ok(home.html.includes('/projects/real-project'), '精选项目应链接独立详情')
   assert.equal(home.projects.length, 1)
   assert.equal(home.siteMethods.length, 2)
   assert.equal(home.aboutContent.introParagraph1, about.introParagraph1)
-  for (const [path, hash] of [['/about', '#about'], ['/contact', '#contact'], ['/support', '#support']]) {
+  for (const [path, hash] of [['/contact', '#contact'], ['/support', '#support']]) {
     const { router } = createApp({ url: path })
     await router.push(path)
     await router.isReady()
@@ -60,7 +61,7 @@ try {
     const legacy = await render(path, undefined, env)
     assert.ok(legacy.html.includes('后台维护的介绍正文。'), '旧链接也应预加载整页内容')
   }
-  for (const path of ['/projects-list', '/projects/real-project']) {
+  for (const path of ['/about', '/projects-list', '/projects/real-project']) {
     const { router } = createApp({ url: path })
     await router.push(path)
     assert.equal(router.currentRoute.value.path, path, '项目列表和详情应独立保留')
@@ -71,15 +72,24 @@ try {
   const list = await render('/projects-list', undefined, env)
   assert.equal(list.projects.length, 1, '新列表路径应继续预加载项目数据')
   assert.ok(list.html.includes('后台项目'), '新列表路径应正常渲染项目')
-  assert.ok(!list.html.includes('class="site-sidebar"'), '独立列表不应渲染桌面或手机导航')
+  assert.ok(list.html.includes('class="site-nav"'), '独立列表使用统一顶部导航')
+  assert.ok(list.html.includes('class="project-filters"'), '列表应渲染标签筛选入口')
   function hrefForLabel(html: string, label: string) {
     const link = [...html.matchAll(/<a\b([^>]*)>(.*?)<\/a>/gs)].find(match => match[2].replace(/<[^>]*>/g, '').trim() === label)
     return link?.[1].match(/href="([^"]*)"/)?.[1]
   }
-  assert.equal(hrefForLabel(list.html, '返回主页'), '/', '列表页返回按钮应回到主页')
+  assert.equal(hrefForLabel(list.html, 'MEIKEN’s Site'), '/', '站名入口应回到主页')
+  const aboutPage = await render('/about', undefined, env)
+  assert.ok(aboutPage.html.includes('<h1>关于我</h1>'))
+  assert.ok(aboutPage.html.includes(about.introParagraph1))
+  assert.ok(aboutPage.html.includes('mailto:hello@example.com'))
   const detail = await render('/projects/real-project', undefined, env)
-  assert.equal(hrefForLabel(detail.html, '返回主页'), '/', '详情页返回按钮应回到主页')
+  assert.equal(hrefForLabel(detail.html, 'MEIKEN’s Site'), '/', '详情应保留主页入口')
   assert.equal(hrefForLabel(detail.html, '项目列表'), '/projects-list', '详情页应提供新的项目列表入口')
+  assert.ok(detail.html.includes('<h2>正文</h2>'), '详情应渲染真实 Markdown 正文')
+  const admin = await render('/admin', undefined, env)
+  assert.ok(admin.html.includes('aria-label="管理导航"'))
+  assert.ok(!admin.html.includes('FOLLOW ME'), '后台保留独立管理导航')
   const { router: anchorRouter } = createApp({ url: '/' })
   await anchorRouter.push('/')
   const current = anchorRouter.currentRoute.value
@@ -88,7 +98,7 @@ try {
   const empty = await render('/')
   assert.ok(empty.html.includes('id="support"'), '数据未就绪时仍应保留导航目标')
   assert.ok(!empty.html.includes('后台项目'), '空数据不能展示虚构项目')
-  console.log('✓ 合并主页 SSR、后台数据、旧链接定位、独立项目路由和空状态验证通过')
+  console.log('✓ 参考布局 SSR、后台数据、旧链接定位、独立页面和空状态验证通过')
 } finally {
   await server.close()
 }

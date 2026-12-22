@@ -1,4 +1,4 @@
-import { ref, type InjectionKey, type Ref } from 'vue'
+import { computed, ref, shallowReactive, type ComputedRef, type InjectionKey, type Ref } from 'vue'
 import { locale, t } from '../i18n'
 import { versionedTranslationUrl } from '../content/translationConfig'
 import type { Project, ProjectPagination } from '../types'
@@ -9,6 +9,7 @@ export interface ProjectStore {
   projects: Ref<Project[]>
   pagination: Ref<ProjectPagination>
   loaded: Ref<boolean>
+  hasCurrentProjectPage: ComputedRef<boolean>
   loadProjects(page?: number, force?: boolean): Promise<Project[]>
   loadProject(slug: string, force?: boolean): Promise<Project | null>
   getProjectBySlug(slug: string): Project | undefined
@@ -16,25 +17,33 @@ export interface ProjectStore {
 
 export const ProjectStoreKey: InjectionKey<ProjectStore> = Symbol('project-store')
 
+export async function fetchProjectPage(page: number, requestedLocale = locale.value, signal?: AbortSignal) {
+  const response = await fetch(versionedTranslationUrl(`/api/projects?page=${page}&locale=${encodeURIComponent(requestedLocale)}`), { signal })
+  if (!response.ok) throw new Error(t('projects.listLoadFailed'))
+  const data = await response.json() as { projects?: Project[]; pagination?: ProjectPagination }
+  return { projects: data.projects || [], pagination: data.pagination || { ...DEFAULT_PAGINATION, page } }
+}
+
 export function createProjectStore(
   initialProjects: Project[] = [],
   initialPagination: ProjectPagination = DEFAULT_PAGINATION
 ): ProjectStore {
-  const projects = ref<Project[]>(initialProjects)
+  const projects = ref<Project[]>(initialPagination.total > 0 ? initialProjects : initialProjects.filter(project => !project.markdown))
   const pagination = ref<ProjectPagination>({ ...initialPagination })
   // 项目详情 SSR 也会注入单篇文章；只有带列表总数时才视为列表已加载。
   const loaded = ref(initialProjects.length > 0 && initialPagination.total > 0)
   const loadedListLocale = ref(initialProjects.length ? 'zh-CN' : '')
-  const detailLocales = new Map(initialProjects.filter((project) => project.markdown).map((project) => [project.slug, 'zh-CN']))
+  const hasCurrentProjectPage = computed(() => loaded.value && loadedListLocale.value === locale.value)
+  const details = shallowReactive(new Map<string, Project>(
+    initialProjects.filter(project => project.markdown).map(project => [`zh-CN:${project.slug}`, project])
+  ))
 
   async function loadProjects(page = 1, force = false) {
     const requestedLocale = locale.value
-    if (loaded.value && pagination.value.page === page && loadedListLocale.value === requestedLocale && !force) return projects.value
-    const response = await fetch(versionedTranslationUrl(`/api/projects?page=${page}&locale=${encodeURIComponent(requestedLocale)}`))
-    if (!response.ok) throw new Error(t('projects.listLoadFailed'))
-    const data = await response.json() as { projects?: Project[]; pagination?: ProjectPagination }
-    projects.value = data.projects || []
-    pagination.value = data.pagination || { ...DEFAULT_PAGINATION, page }
+    if (hasCurrentProjectPage.value && pagination.value.page === page && !force) return projects.value
+    const data = await fetchProjectPage(page, requestedLocale)
+    projects.value = data.projects
+    pagination.value = data.pagination
     loaded.value = true
     loadedListLocale.value = requestedLocale
     return projects.value
@@ -42,22 +51,24 @@ export function createProjectStore(
 
   async function loadProject(slug: string, force = false) {
     const requestedLocale = locale.value
-    const existing = projects.value.find((project) => project.slug === slug)
-    if (existing?.markdown && detailLocales.get(slug) === requestedLocale && !force) return existing
+    const key = `${requestedLocale}:${slug}`
+    const existing = details.get(key)
+    if (existing && !force) return existing
     const response = await fetch(versionedTranslationUrl(`/api/projects/${encodeURIComponent(slug)}?locale=${encodeURIComponent(requestedLocale)}`))
-    if (response.status === 404) return null
+    if (response.status === 404) {
+      details.delete(key)
+      return null
+    }
     if (!response.ok) throw new Error(t('detail.loadFailed'))
     const { project } = await response.json() as { project: Project }
-    const index = projects.value.findIndex((item) => item.slug === slug)
-    if (index >= 0) projects.value[index] = project
-    else projects.value.push(project)
-    detailLocales.set(slug, requestedLocale)
+    // 详情单独缓存，避免项目之间跳转时把文章混入列表的当前页。
+    details.set(key, project)
     return project
   }
 
   function getProjectBySlug(slug: string) {
-    return projects.value.find((project) => project.slug === slug)
+    return details.get(`${locale.value}:${slug}`) || projects.value.find((project) => project.slug === slug)
   }
 
-  return { projects, pagination, loaded, loadProjects, loadProject, getProjectBySlug }
+  return { projects, pagination, loaded, hasCurrentProjectPage, loadProjects, loadProject, getProjectBySlug }
 }
