@@ -2,12 +2,19 @@
 import { computed, inject, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { SiteMethodStoreKey } from '../data/siteMethods'
-import { t } from '../i18n'
+import { locale, t } from '../i18n'
+import { HomeContentKey } from '../data/home'
+import { DEFAULT_FOOTER_CONTENT } from '../content/home'
 import type { SiteMethod } from '../types'
 
 const store = inject(SiteMethodStoreKey)!
 const route = useRoute()
 const notice = ref('')
+const siteCopy = inject(HomeContentKey)!
+const footer = computed(() => siteCopy.value['zh-CN'] ?? siteCopy.value[locale.value] ?? DEFAULT_FOOTER_CONTENT)
+const credit = computed(() => footer.value.footerCredit === DEFAULT_FOOTER_CONTENT.footerCredit
+  ? t('home.footerCredit')
+  : footer.value.footerCredit)
 const social = computed(() => store.methods.value.filter(method => method.category === 'contact' && method.enabled).map(method => ({
   method,
   label: method.name,
@@ -38,7 +45,7 @@ onMounted(loadContacts)
 <template>
   <footer class="site-footer">
     <div class="site-wrap">
-      <h2>FOLLOW ME</h2>
+      <h2>{{ footer.footerTitle }}</h2>
       <div class="footer-row">
         <div class="social-links">
           <template v-for="item in social" :key="item.method.methodKey">
@@ -52,7 +59,7 @@ onMounted(loadContacts)
             </button>
           </template>
         </div>
-        <p class="copyright">{{ t('home.footerCredit') }}<br />©2027 MEIKEN. All rights reserved.</p>
+        <p class="copyright" style="overflow-wrap: anywhere">{{ credit }}<br />{{ footer.footerCopyright }}</p>
       </div>
       <p v-if="notice" class="form-message" role="status">{{ notice }}</p>
     </div>

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { inject, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { HOME_CONTENT_FIELDS, type HomeContent } from '../content/home'
+import { HOME_CONTENT_FIELDS, FOOTER_CONTENT_FIELDS, type HomeContent } from '../content/home'
 import { adminApi, requireAdminSession } from '../data/adminApi'
 import { HomeContentKey } from '../data/home'
 import { beginPageLoading } from '../data/pageLoading'
@@ -54,13 +54,22 @@ async function saveContent() {
     </header>
     <p v-if="loading" class="form-message">正在加载首页文案…</p>
     <form v-else-if="editor" class="admin-panel admin-editor" @submit.prevent="saveContent">
-      <p class="admin-help admin-translation-help">在这里编辑首页使用的简体中文文案。保存后立即发布，其他语言按访客选择自动翻译。</p>
+      <p class="admin-help admin-translation-help">首页文案按访客选择的语言自动翻译。自定义页脚文案在所有语言中使用你填写的原文。</p>
       <div class="admin-fields-grid">
         <label v-for="field in HOME_CONTENT_FIELDS" :key="field.key">
           {{ field.label }}
           <input v-model.trim="editor[field.key]" :maxlength="field.maxLength" required />
         </label>
       </div>
+      <section class="admin-about-facts" aria-labelledby="admin-footer-title">
+        <h2 id="admin-footer-title">全站页脚</h2>
+        <div class="admin-fields-grid">
+          <label v-for="field in FOOTER_CONTENT_FIELDS" :key="field.key">
+            {{ field.label }}
+            <input v-model.trim="editor[field.key]" :maxlength="field.maxLength" required />
+          </label>
+        </div>
+      </section>
       <div class="admin-form-actions">
         <router-link class="work-btn" to="/admin">取消</router-link>
         <button class="admin-primary" type="submit" :disabled="saving">{{ saving ? '正在保存…' : '保存首页文案' }}</button>

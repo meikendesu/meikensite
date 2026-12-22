@@ -4,7 +4,7 @@ import QRCode from 'qrcode'
 import { ConverterFactory } from 'opencc-js/core'
 import { from as openccFrom, to as openccTo } from 'opencc-js/preset/cn2t'
 import type { AboutContent, Locale } from './src/types'
-import { DEFAULT_HOME_CONTENT, validateHomeContent, type HomeContent } from './src/content/home'
+import { DEFAULT_HOME_CONTENT, FOOTER_CONTENT_FIELDS, validateHomeContent, type HomeContent } from './src/content/home'
 import { readHomeContent, saveHomeContent } from './src/data/homeContentDb'
 import { UI_MESSAGES_ZH_CN, type TranslationObject, type TranslationValue } from './src/content/uiMessages'
 import { TRANSLATION_VERSION } from './src/content/translationConfig'
@@ -700,8 +700,11 @@ async function prewarmAboutTranslations(db: D1Database, ai: Ai) {
   await prewarmTargetLocales((locale) => translateAboutForLocale(db, ai, content, locale))
 }
 
-function translateHomeForLocale(db: D1Database, ai: Ai, content: HomeContent, targetLocale: Locale) {
-  return translatedWithCache(db, ai, 'home', 'main', targetLocale, content, 'public homepage headlines and button labels')
+async function translateHomeForLocale(db: D1Database, ai: Ai, content: HomeContent, targetLocale: Locale) {
+  if (targetLocale === 'zh-CN') return content
+  const { footerTitle, footerCredit, footerCopyright, ...homeCopy } = content
+  const translated = await translatedWithCache(db, ai, 'home', 'main', targetLocale, homeCopy, 'public homepage headlines and button labels')
+  return { ...translated, footerTitle, footerCredit, footerCopyright }
 }
 
 async function prewarmSiteMethodTranslations(db: D1Database, ai: Ai, category: string) {
@@ -1230,7 +1233,14 @@ async function handleApi(request: Request, env: Env, pathname: string, ctx: Exec
   }
 
   if (request.method === 'POST' && pathname === '/api/admin/home') {
-    const { content, error } = validateHomeContent(await readJson(request))
+    const body = await readJson(request)
+    const missingFooterFields = FOOTER_CONTENT_FIELDS.filter(({ key }) => !Object.hasOwn(body ?? {}, key))
+    if (missingFooterFields.length && body && typeof body === 'object') {
+      // 旧版编辑器提交首页字段时，保留现有页脚文案。
+      const saved = await readHomeContent(env.DB) || DEFAULT_HOME_CONTENT
+      for (const { key } of missingFooterFields) body[key] = saved[key]
+    }
+    const { content, error } = validateHomeContent(body)
     if (!content) return json({ error }, 400)
     await saveHomeContent(env.DB, content)
     scheduleTranslationPrewarm(ctx, 'home', prewarmTargetLocales(locale => translateHomeForLocale(env.DB, env.AI, content, locale)))

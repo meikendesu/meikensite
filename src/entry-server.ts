@@ -159,12 +159,13 @@ export async function render(url: string, request?: Request, env?: Env) {
 
   const pathname = new URL(url, 'https://example.invalid').pathname
   const contentUrl = pathname === '/contact' ? '/' : pathname === '/support' ? '/about' : url
+  const isAdmin = pathname === '/admin' || pathname.startsWith('/admin/')
 
   const [{ projects, pagination: projectPagination }, siteMethods, aboutContent, homeContent] = await Promise.all([
     loadInitialProjects(contentUrl, env),
     loadInitialSiteMethods(contentUrl, env),
     loadInitialAbout(contentUrl, env),
-    ['/', '/contact'].includes(pathname) && env?.DB
+    !isAdmin && env?.DB
       ? readHomeContent(env.DB).then((content): HomeContentState => ({ locale: 'zh-CN', content })).catch(() => null)
       : null
   ])

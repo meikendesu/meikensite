@@ -1,14 +1,18 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, inject, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import SiteNavigation from './components/SiteNavigation.vue'
 import SiteFooter from './components/SiteFooter.vue'
 import LocaleSwitcher from './components/LocaleSwitcher.vue'
 import { locale, t } from './i18n'
 import { finishInitialPageLoading, pageLoading } from './data/pageLoading'
+import { HomeContentKey } from './data/home'
+import { versionedTranslationUrl } from './content/translationConfig'
+import type { HomeContent } from './content/home'
 
 const route = useRoute()
 const ready = ref(false)
+const siteCopy = inject(HomeContentKey)!
 const isAdmin = computed(() => route.path === '/admin' || route.path.startsWith('/admin/'))
 const activePage = computed(() => {
   if (route.path === '/about') return 'about'
@@ -18,10 +22,28 @@ const activePage = computed(() => {
 watch(locale, () => {
   if (typeof route.meta.titleKey === 'string') document.title = t(route.meta.titleKey)
 })
-onMounted(() => window.requestAnimationFrame(() => {
-  finishInitialPageLoading()
-  ready.value = true
-}))
+async function loadSiteCopy() {
+  if (isAdmin.value) return
+  const requestedLocale = locale.value
+  const cache = siteCopy.value
+  if (cache[requestedLocale] !== undefined) return
+  try {
+    const response = await fetch(versionedTranslationUrl(`/api/home?locale=${encodeURIComponent(requestedLocale)}`))
+    if (!response.ok) return
+    const { content } = await response.json() as { content: HomeContent | null }
+    if (siteCopy.value === cache && locale.value === requestedLocale) cache[requestedLocale] = content
+  } catch {
+    // 继续显示已加载的文案或对应语言的默认文字。
+  }
+}
+watch([isAdmin, locale], loadSiteCopy)
+onMounted(() => {
+  void loadSiteCopy()
+  window.requestAnimationFrame(() => {
+    finishInitialPageLoading()
+    ready.value = true
+  })
+})
 </script>
 
 <template>

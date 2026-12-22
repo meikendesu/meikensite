@@ -1,6 +1,6 @@
-import { DEFAULT_HOME_CONTENT } from './home'
+import { DEFAULT_FOOTER_CONTENT, DEFAULT_HOME_PAGE_CONTENT } from './home'
 
-const { noProjects, ...homeBannerMessages } = DEFAULT_HOME_CONTENT
+const { noProjects, ...homeBannerMessages } = DEFAULT_HOME_PAGE_CONTENT
 
 export type TranslationValue = string | TranslationObject | TranslationValue[]
 
@@ -37,7 +37,7 @@ export const UI_MESSAGES_ZH_CN: TranslationObject = {
   },
   home: {
     ...homeBannerMessages,
-    footerCredit: '本网站由AI辅助制作',
+    footerCredit: DEFAULT_FOOTER_CONTENT.footerCredit,
     hello: '你好，',
     iAm: '我是',
     subtitle: '持续记录想法、作品和日常灵感。',

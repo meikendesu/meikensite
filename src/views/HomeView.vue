@@ -5,8 +5,7 @@ import SiteBanner from '../components/SiteBanner.vue'
 import { locale, t } from '../i18n'
 import { ProjectStoreKey } from '../data/projects'
 import { HomeContentKey } from '../data/home'
-import { versionedTranslationUrl } from '../content/translationConfig'
-import type { HomeContent } from '../content/home'
+import type { HomePageContent } from '../content/home'
 import AboutView from './AboutView.vue'
 import ContactView from './ContactView.vue'
 
@@ -17,22 +16,9 @@ const router = useRouter()
 const mounted = ref(false)
 const latest = computed(() => store.projects.value.find(project => project.published))
 const error = ref('')
-function homeText(key: keyof HomeContent) {
+function homeText(key: keyof HomePageContent) {
   const saved = homeContent.value[locale.value]
   return (saved === undefined ? homeContent.value['zh-CN'] : saved)?.[key] ?? t(`home.${key}`)
-}
-
-async function loadHomeCopy() {
-  const requestedLocale = locale.value
-  if (homeContent.value[requestedLocale] !== undefined) return
-  try {
-    const response = await fetch(versionedTranslationUrl(`/api/home?locale=${encodeURIComponent(requestedLocale)}`))
-    if (!response.ok) return
-    const { content } = await response.json() as { content: HomeContent | null }
-    if (locale.value === requestedLocale) homeContent.value[requestedLocale] = content
-  } catch {
-    // 翻译暂时不可用时，保留已加载的源文案。
-  }
 }
 
 async function loadProjects() {
@@ -53,7 +39,6 @@ onMounted(async () => {
   }
   mounted.value = true
   void loadProjects()
-  void loadHomeCopy()
   // 旧链接通过 URL 片段展开区块，待水合完成后再定位。
   if (['#about', '#contact'].includes(initialHash)) {
     await nextTick()
@@ -66,7 +51,6 @@ watch(() => route.hash, hash => {
   }
 })
 watch(locale, loadProjects)
-watch(locale, loadHomeCopy)
 </script>
 
 <template>

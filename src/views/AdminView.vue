@@ -278,7 +278,7 @@ onMounted(async () => {
     <template v-else-if="status === 'ready'">
       <section class="admin-panel">
         <div class="admin-section-title">
-          <div><h2>首页文案</h2><p class="admin-help">编辑首页首屏、项目和关于卡片的标题、说明及按钮。</p></div>
+          <div><h2>首页文案</h2><p class="admin-help">编辑首页标题、说明及按钮，也可修改全站页脚文案。</p></div>
           <router-link class="work-btn" to="/admin/home">编辑首页文案</router-link>
         </div>
       </section>

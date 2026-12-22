@@ -1,4 +1,4 @@
-import { validateHomeContent, type HomeContent } from '../content/home'
+import { DEFAULT_FOOTER_CONTENT, validateHomeContent, type HomeContent } from '../content/home'
 
 export async function readHomeContent(db: D1Database): Promise<HomeContent | null> {
   let row: { contentJson: string } | null
@@ -12,7 +12,7 @@ export async function readHomeContent(db: D1Database): Promise<HomeContent | nul
     throw error
   }
   if (!row) return null
-  const result = validateHomeContent(JSON.parse(row.contentJson))
+  const result = validateHomeContent({ ...DEFAULT_FOOTER_CONTENT, ...JSON.parse(row.contentJson) })
   if (!result.content) throw new Error('INVALID_HOME_CONTENT')
   return result.content
 }
