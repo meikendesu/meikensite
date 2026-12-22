@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, inject, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { adminApi, requireAdminSession } from '../data/adminApi'
 import CustomSelect from '../components/CustomSelect.vue'
@@ -7,12 +7,15 @@ import IconPicker from '../components/IconPicker.vue'
 import DonationMethodRow from '../components/DonationMethodRow.vue'
 import type { SiteMethod, SiteMethodCategory } from '../types'
 import { beginPageLoading } from '../data/pageLoading'
+import { SiteMethodStoreKey } from '../data/siteMethods'
 
 const route = useRoute()
 const router = useRouter()
+const store = inject(SiteMethodStoreKey)!
 const status = ref('loading')
 const error = ref('')
 const editor = reactive(emptyMethod())
+let originalCategory: SiteMethodCategory | undefined
 const isEditing = computed(() => Boolean(route.params.id))
 const categoryOptions = [
   { value: 'contact', label: '联系方式', icon: 'fa-solid fa-address-book' },
@@ -54,6 +57,7 @@ async function loadEditor() {
       const data = await adminApi<{ methods: SiteMethod[] }>('/api/admin/site-methods')
       const method = (data.methods || []).find((item) => item.id === id)
       if (!method) throw new Error('方式不存在或已被删除。')
+      originalCategory = method.category
       Object.assign(editor, method)
     }
     status.value = 'ready'
@@ -71,8 +75,11 @@ function resetQr() {
 
 async function saveMethod() {
   error.value = ''
+  const category = editor.category as SiteMethodCategory
   try {
     await adminApi('/api/admin/site-methods', { method: 'POST', body: JSON.stringify(editor) })
+    store.invalidateMethods(category)
+    if (originalCategory && originalCategory !== category) store.invalidateMethods(originalCategory)
     await router.push({ path: '/admin', query: { saved: 'method' } })
   } catch (requestError) {
     error.value = requestError.message

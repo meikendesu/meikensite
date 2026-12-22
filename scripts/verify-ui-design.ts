@@ -6,6 +6,7 @@ const server = await createServer({ server: { middlewareMode: true }, appType: '
 try {
   const { render } = await server.ssrLoadModule('/src/entry-server.ts')
   const { createApp } = await server.ssrLoadModule('/src/app.ts')
+  const { createSiteMethodStore } = await server.ssrLoadModule('/src/data/siteMethods.ts')
   const about = {
     locale: 'zh-CN', heroTitleLine1: '真实个人介绍，', heroTitleLine2: '来自后台。',
     heroCopy: '个人说明', introHeading: '自我介绍', introParagraph1: '后台维护的介绍正文。',
@@ -16,8 +17,11 @@ try {
     published: 1, publishedAt: '2026-11-01', updatedAt: '2026-11-02', hasCover: 0, hasExecutable: 0
   }
   const methods = [
-    { id: 1, category: 'contact', methodKey: 'email', name: '电子邮箱', description: '邮件联系', value: 'hello@example.com', actionType: 'email', icon: 'fa-regular fa-envelope', enabled: 1, qrEnabled: 0 },
-    { id: 2, category: 'donation', methodKey: 'support', name: '支持入口', description: '支持创作', value: 'fixture-donation-address', actionType: 'crypto', icon: 'fa-solid fa-heart', enabled: 1, qrEnabled: 1 }
+    { id: 1, category: 'contact', methodKey: 'email', name: '电子邮箱', description: '邮件联系', value: 'hello@example.com', actionType: 'email', icon: 'fa-regular fa-envelope', enabled: 1, qrEnabled: 0, sortOrder: 30 },
+    { id: 2, category: 'donation', methodKey: 'support', name: '支持入口', description: '支持创作', value: 'fixture-donation-address', actionType: 'crypto', icon: 'fa-solid fa-heart', enabled: 1, qrEnabled: 1, sortOrder: 10 },
+    { id: 3, category: 'contact', methodKey: 'social', name: '站外主页', description: '', value: 'https://example.com/social', actionType: 'link', icon: 'fa-brands fa-github', enabled: 1, qrEnabled: 0, sortOrder: 10 },
+    { id: 4, category: 'contact', methodKey: 'copy', name: '复制账号', description: '', value: 'example-account', actionType: 'copy', icon: 'fa-regular fa-copy', enabled: 1, qrEnabled: 0, sortOrder: 20 },
+    { id: 5, category: 'contact', methodKey: 'hidden', name: '隐藏条目', description: '', value: 'https://example.com/hidden', actionType: 'link', icon: 'fa-solid fa-lock', enabled: 0, qrEnabled: 0, sortOrder: 0 }
   ]
   const env = { DB: { prepare(sql: string) {
     let params: unknown[] = []
@@ -31,7 +35,9 @@ try {
       },
       async all() {
         if (sql.includes('FROM projects')) return { results: [project] }
-        if (sql.includes('FROM site_methods')) return { results: methods.filter(m => !params[0] || m.category === params[0]) }
+        if (sql.includes('FROM site_methods')) return {
+          results: methods.filter(m => m.enabled && (!params[0] || m.category === params[0])).sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id)
+        }
         return { results: [] }
       }
     }
@@ -50,12 +56,19 @@ try {
   assert.ok(home.html.includes('href="/projects-list"'), '浏览全部项目应进入独立列表路径')
   assert.ok(home.html.includes('/projects/real-project'), '精选项目应链接独立详情')
   assert.equal(home.projects.length, 1)
-  assert.equal(home.siteMethods.length, 1, '首页只预加载联系方式')
+  assert.equal(home.siteMethods.length, 3, '首页只预加载已启用的联系方式')
   assert.ok(!home.html.includes('id="support"'), '捐助区只在关于页展示')
-  assert.match(home.html, /class="social-links".*?<a[^>]*aria-label="邮件联系"[^>]*><i class="fa-regular fa-envelope" aria-hidden="true"><\/i>/s)
   assert.match(home.html, /<header class="site-header".*?class="locale-switcher-trigger".*?<\/header>/s, '语言选择应位于公开页头')
   const footer = home.html.match(/<footer class="site-footer".*?<\/footer>/s)?.[0] || ''
   assert.ok(footer)
+  const contactIcons = [...footer.matchAll(/<(a|button) ([^>]+)><i class="([^"]+)" aria-hidden="true"><\/i><\/\1>/g)]
+  assert.deepEqual(contactIcons.map(([, tag, attrs, icon]) => [
+    tag, attrs.match(/aria-label="([^"]+)"/)?.[1], icon, attrs.match(/href="([^"]+)"/)?.[1]
+  ]), [
+    ['a', '站外主页', 'fa-brands fa-github', 'https://example.com/social'],
+    ['button', '复制账号', 'fa-regular fa-copy', undefined],
+    ['a', '电子邮箱', 'fa-regular fa-envelope', 'mailto:hello@example.com']
+  ], '页脚按后台顺序显示已启用的图标，并应用配置的操作')
   assert.doesNotMatch(footer, /href="\/#contact"|href="\/about#support"|locale-switcher/, '页脚仅保留社交图标和版权')
   assert.equal(home.aboutContent.introParagraph1, about.introParagraph1)
   for (const [path, target, hash] of [['/contact', '/', '#contact'], ['/support', '/about', '#support']]) {
@@ -110,6 +123,27 @@ try {
   const empty = await render('/')
   assert.ok((await render('/about')).html.includes('id="support"'), '数据未就绪时仍应保留捐助导航目标')
   assert.ok(!empty.html.includes('后台项目'), '空数据不能展示虚构项目')
+  const initialContact = { ...methods[0], enabled: true }
+  const updatedContact = { ...initialContact, name: '新名称', icon: 'fa-solid fa-at' }
+  const store = createSiteMethodStore([initialContact])
+  const originalFetch = globalThis.fetch
+  const pending: Array<(response: Response) => void> = []
+  globalThis.fetch = (_url, options) => {
+    assert.equal(options?.cache, 'no-store')
+    return new Promise<Response>(resolve => pending.push(resolve))
+  }
+  try {
+    const oldRequest = store.loadMethods('contact', true)
+    store.invalidateMethods('contact')
+    const freshRequest = store.loadMethods('contact')
+    pending[1](Response.json({ methods: [updatedContact] }))
+    await freshRequest
+    pending[0](Response.json({ methods: [initialContact] }))
+    await oldRequest
+    assert.deepEqual(store.methods.value, [updatedContact], '较晚返回的旧请求不能覆盖后台已保存的配置')
+  } finally {
+    globalThis.fetch = originalFetch
+  }
   console.log('✓ 参考布局 SSR、后台数据、旧链接定位、独立页面和空状态验证通过')
 } finally {
   await server.close()

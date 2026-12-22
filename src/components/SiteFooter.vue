@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, inject, onMounted, ref, watch } from 'vue'
+import { computed, inject, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { SiteMethodStoreKey } from '../data/siteMethods'
-import { locale, t } from '../i18n'
+import { t } from '../i18n'
 import type { SiteMethod } from '../types'
 
 const store = inject(SiteMethodStoreKey)!
@@ -10,7 +10,7 @@ const route = useRoute()
 const notice = ref('')
 const social = computed(() => store.methods.value.filter(method => method.category === 'contact' && method.enabled).map(method => ({
   method,
-  label: method.description || method.name,
+  label: method.name,
   icon: method.icon || 'fa-solid fa-link',
   href: method.actionType === 'email' ? `mailto:${method.value}` : method.actionType === 'link' ? method.value : undefined
 })))
@@ -24,16 +24,15 @@ async function copy(method: SiteMethod) {
   }
 }
 
-async function loadContacts(force = false) {
+async function loadContacts() {
   if (route.path === '/') return // 首页由联系方式区载入。
   try {
-    await store.loadMethods('contact', force)
+    await store.loadMethods('contact')
   } catch {
     // 完整联系方式区会显示加载失败提示。
   }
 }
-onMounted(() => loadContacts())
-watch(locale, () => loadContacts(true))
+onMounted(loadContacts)
 </script>
 
 <template>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, inject, onMounted, ref, watch } from 'vue'
-import { locale, t } from '../i18n'
+import { computed, inject, onMounted, ref } from 'vue'
+import { t } from '../i18n'
 import { SiteMethodStoreKey } from '../data/siteMethods'
 import type { SiteMethod } from '../types'
 import { beginPageLoading } from '../data/pageLoading'
@@ -25,11 +25,11 @@ async function copyValue(method: SiteMethod) {
   }
 }
 
-async function loadMethods(force = false) {
+async function loadMethods() {
   const finishPageLoading = beginPageLoading()
   error.value = ''
   try {
-    await store.loadMethods('contact', force)
+    await store.loadMethods('contact')
   } catch (requestError) {
     error.value = requestError instanceof Error ? requestError.message : t('contact.loadFailed')
   } finally {
@@ -37,8 +37,7 @@ async function loadMethods(force = false) {
   }
 }
 
-onMounted(() => loadMethods())
-watch(locale, () => loadMethods(true))
+onMounted(loadMethods)
 </script>
 
 <template>

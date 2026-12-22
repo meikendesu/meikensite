@@ -1,13 +1,15 @@
 <script setup lang="ts">
-import { nextTick, onMounted, reactive, ref } from 'vue'
+import { inject, nextTick, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import TurnstileWidget from '../components/TurnstileWidget.vue'
 import { adminApi } from '../data/adminApi'
 import { beginPageLoading } from '../data/pageLoading'
+import { SiteMethodStoreKey } from '../data/siteMethods'
 import type { AdminSession, Project, SiteMethod, SiteMethodCategory } from '../types'
 
 const route = useRoute()
 const router = useRouter()
+const publicMethods = inject(SiteMethodStoreKey)!
 const status = ref<'loading' | 'hidden' | 'login' | 'change-password' | 'ready' | 'error'>('loading')
 const message = ref('')
 const error = ref('')
@@ -116,6 +118,7 @@ async function deleteSiteMethod(method: SiteMethod) {
   clearMessages()
   try {
     await adminApi(`/api/admin/site-methods/${method.id}`, { method: 'DELETE' })
+    publicMethods.invalidateMethods(method.category)
     await loadAdminData()
     message.value = '方式已删除。'
   } catch (requestError) {
@@ -167,6 +170,7 @@ async function dropMethod(category: SiteMethodCategory, targetId: number | null,
       method: 'POST',
       body: JSON.stringify({ category, orderedIds: reordered.map((method) => method.id) })
     })
+    publicMethods.invalidateMethods(category)
     message.value = `${category === 'contact' ? '联系方式' : '捐助方式'}排序已保存。`
   } catch (requestError) {
     siteMethods.value = original
