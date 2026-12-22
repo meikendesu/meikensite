@@ -178,6 +178,9 @@ h1 { font-size: clamp(40px, 3.4vw, 64px); }
 .content-columns h2 { font-size: 28px; margin: 40px 0 8px; }
 .content-columns h2:first-child { margin-top: 0; }
 .content-columns p { margin: 0 0 12px; color: var(--muted); max-width: 46em; overflow-wrap: anywhere; }
+.about-copy .detail-facts { margin-top: 28px; }
+.about-copy .outline-button { display: inline-block; }
+.about-section .content-columns { grid-template-columns: minmax(0, 1fr); }
 .detail-facts { margin: 0; border-top: 1px solid var(--ink); }
 .detail-facts > div { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--separator); }
 .detail-facts dt { color: var(--muted); }
@@ -194,15 +197,14 @@ h1 { font-size: clamp(40px, 3.4vw, 64px); }
 .site-footer { padding-block: clamp(32px, 3.3vw, 48px); }
 .site-footer h2 { font-size: clamp(40px, 3.4vw, 64px); }
 .footer-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 32px; margin-top: clamp(24px, 2.5vw, 48px); }
-.social-links { display: flex; gap: clamp(10px, 1.25vw, 24px); }
+.social-links { display: flex; flex-wrap: wrap; gap: clamp(10px, 1.25vw, 24px); }
 .social-links > * {
   display: grid;
   place-items: center;
   width: clamp(56px, 5vw, 96px);
   aspect-ratio: 1;
   background: var(--square);
-  font-weight: 600;
-  font-size: clamp(16px, 1.3vw, 24px);
+  font-size: clamp(18px, 1.65vw, 32px);
   transition: background .15s, color .15s;
 }
 .social-links :is(a, button):hover { background: var(--ink); color: var(--page-bg); }
@@ -220,7 +222,9 @@ h1 { font-size: clamp(40px, 3.4vw, 64px); }
 .locale-switcher-error { max-width: 230px; color: var(--danger); }
 
 .home-section { margin-top: clamp(32px, 4vw, 64px); padding-top: 24px; border-top: 1px solid var(--separator); }
-.home-section > h2, .support-heading h2 { font-size: clamp(30px, 3vw, 42px); margin-bottom: 20px; }
+.home-section > h2 { font-size: clamp(30px, 3vw, 42px); margin-bottom: 20px; }
+.support-section { border-inline-start: 1px solid var(--separator); padding-inline-start: clamp(16px, 2vw, 32px); }
+.support-heading h2 { font-size: clamp(26px, 2.4vw, 34px); margin-bottom: 16px; }
 .contact-section h3, .support-heading h3 { font-size: 24px; margin-bottom: 12px; }
 .hero-copy { color: var(--muted); margin-bottom: 24px; }
 .contact-options, .payment-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 16px; }
@@ -388,7 +392,8 @@ h1 { font-size: clamp(40px, 3.4vw, 64px); }
   .next-project { margin-inline-start: 0; text-align: start; }
   .project-card h2 { font-size: 24px; }
   .social-links { width: 100%; }
-  .social-links > * { flex: 1; width: auto; max-width: 96px; }
+  .social-links > * { flex: 1 0 44px; width: auto; max-width: 96px; }
+  .support-section { border-inline-start: 0; padding-inline-start: 0; border-top: 1px solid var(--separator); padding-top: 24px; }
   .copyright { text-align: left; }
   .admin-header { flex-direction: column; align-items: flex-start; gap: 18px; }.admin-header h1 { font-size: 28px; }.admin-header-actions { justify-content: flex-start; gap: 8px; }
   .admin-panel { padding: 20px; }.admin-section-title { align-items: flex-start; flex-direction: column; gap: 14px; }

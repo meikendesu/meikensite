@@ -39,24 +39,27 @@ try {
   const home = await render('/', undefined, env)
   assert.ok(!home.html.includes('class="page-loading"'), '首页 SSR 已有正文时不应覆盖加载提示')
   let previous = -1
-  for (const id of ['home', 'projects', 'about', 'contact', 'support']) {
+  for (const id of ['home', 'projects', 'about', 'contact']) {
     const position = home.html.indexOf(`id="${id}"`)
     assert.ok(position > previous, `主页应依次渲染 ${id} 区块`)
     previous = position
   }
-  for (const text of ['MEIKENです', '最新项目', '后台维护的介绍正文。', '后台项目', 'mailto:hello@example.com', 'https://example.com/support', '浏览全部项目', 'FOLLOW ME']) {
+  for (const text of ['MEIKENです', '最新项目', '后台维护的介绍正文。', '后台项目', 'mailto:hello@example.com', '浏览全部项目', 'FOLLOW ME']) {
     assert.ok(home.html.includes(text), `首页 SSR 应提供真实内容及入口：${text}`)
   }
   assert.ok(home.html.includes('href="/projects-list"'), '浏览全部项目应进入独立列表路径')
   assert.ok(home.html.includes('/projects/real-project'), '精选项目应链接独立详情')
   assert.equal(home.projects.length, 1)
-  assert.equal(home.siteMethods.length, 2)
+  assert.equal(home.siteMethods.length, 1, '首页只预加载联系方式')
+  assert.ok(!home.html.includes('id="support"'), '捐助区只在关于页展示')
+  assert.match(home.html, /class="social-links".*?<a[^>]*aria-label="邮件联系"[^>]*><i class="fa-regular fa-envelope" aria-hidden="true"><\/i>/s)
+  assert.ok(home.html.includes('href="/about#support"'), '页脚的捐助入口指向关于页')
   assert.equal(home.aboutContent.introParagraph1, about.introParagraph1)
-  for (const [path, hash] of [['/contact', '#contact'], ['/support', '#support']]) {
+  for (const [path, target, hash] of [['/contact', '/', '#contact'], ['/support', '/about', '#support']]) {
     const { router } = createApp({ url: path })
     await router.push(path)
     await router.isReady()
-    assert.equal(router.currentRoute.value.path, '/', `${path} 应回到主页`)
+    assert.equal(router.currentRoute.value.path, target)
     assert.equal(router.currentRoute.value.hash, hash)
     const legacy = await render(path, undefined, env)
     assert.ok(legacy.html.includes('后台维护的介绍正文。'), '旧链接也应预加载整页内容')
@@ -83,6 +86,9 @@ try {
   assert.ok(aboutPage.html.includes('<h1>关于我</h1>'))
   assert.ok(aboutPage.html.includes(about.introParagraph1))
   assert.ok(aboutPage.html.includes('mailto:hello@example.com'))
+  assert.match(aboutPage.html, /class="about-copy".*?开发者.*?<\/div><aside id="support" class="support-section"/s)
+  assert.ok(aboutPage.html.includes('https://example.com/support'), '关于页应渲染后台维护的捐助数据')
+  assert.ok((await render('/support', undefined, env)).html.includes('支持创作'), '旧捐助路径预渲染关于页的捐助区')
   const detail = await render('/projects/real-project', undefined, env)
   assert.equal(hrefForLabel(detail.html, 'MEIKEN’s Site'), '/', '详情应保留主页入口')
   assert.equal(hrefForLabel(detail.html, '项目列表'), '/projects-list', '详情页应提供新的项目列表入口')
@@ -96,7 +102,7 @@ try {
   assert.deepEqual(await anchorRouter.options.scrollBehavior({ ...current, hash: '#access=local-test-only' }, current, null), { top: 0 }, '私有入口片段不应交给 CSS 选择器解析')
   assert.equal((await anchorRouter.options.scrollBehavior({ ...current, hash: '#about' }, current, null)).el, '#about', '已知区块应正常定位')
   const empty = await render('/')
-  assert.ok(empty.html.includes('id="support"'), '数据未就绪时仍应保留导航目标')
+  assert.ok((await render('/about')).html.includes('id="support"'), '数据未就绪时仍应保留捐助导航目标')
   assert.ok(!empty.html.includes('后台项目'), '空数据不能展示虚构项目')
   console.log('✓ 参考布局 SSR、后台数据、旧链接定位、独立页面和空状态验证通过')
 } finally {

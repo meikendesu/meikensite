@@ -62,7 +62,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section id="support" class="home-section support-section" aria-labelledby="support-title">
+  <aside id="support" class="support-section" aria-labelledby="support-title">
     <div class="support-heading">
       <h2 id="support-title">{{ t('home.support') }}</h2>
       <h3>{{ t('support.title') }}</h3>
@@ -98,5 +98,5 @@ onBeforeUnmount(() => {
       </template>
     </dialog>
     <div class="support-note" :class="{ show }" role="status" aria-live="polite">{{ note }}</div>
-  </section>
+  </aside>
 </template>

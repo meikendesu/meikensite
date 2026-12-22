@@ -1,15 +1,15 @@
 <script setup lang="ts">
 import { computed, inject, nextTick, onMounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import SiteBanner from '../components/SiteBanner.vue'
 import { locale, t } from '../i18n'
 import { ProjectStoreKey } from '../data/projects'
 import AboutView from './AboutView.vue'
 import ContactView from './ContactView.vue'
-import SupportView from './SupportView.vue'
 
 const store = inject(ProjectStoreKey)!
 const route = useRoute()
+const router = useRouter()
 const mounted = ref(false)
 const latest = computed(() => store.projects.value.find(project => project.published))
 const error = ref('')
@@ -24,12 +24,22 @@ async function loadProjects() {
 
 onMounted(async () => {
   const initialHash = route.hash
+  // 服务器无法读取旧书签的片段，水合之后转到新的捐助位置。
+  if (initialHash === '#support') {
+    await router.replace({ path: '/about', query: route.query, hash: '#support' })
+    return
+  }
   mounted.value = true
   void loadProjects()
   // 旧链接通过 URL 片段展开区块，待水合完成后再定位。
-  if (['#about', '#contact', '#support'].includes(initialHash)) {
+  if (['#about', '#contact'].includes(initialHash)) {
     await nextTick()
     if (route.hash === initialHash) document.getElementById(initialHash.slice(1))?.scrollIntoView()
+  }
+})
+watch(() => route.hash, hash => {
+  if (route.path === '/' && hash === '#support') {
+    void router.replace({ path: '/about', query: route.query, hash })
   }
 })
 watch(locale, loadProjects)
@@ -60,6 +70,5 @@ watch(locale, loadProjects)
     </div>
     <AboutView v-show="mounted && route.hash === '#about'" embedded />
     <ContactView v-show="mounted && route.hash === '#contact'" />
-    <SupportView v-show="mounted && route.hash === '#support'" />
   </main>
 </template>

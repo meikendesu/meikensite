@@ -13,7 +13,7 @@ const routes: RouteRecordRaw[] = [
   { path: '/projects-list', name: 'projects-list', component: () => import('./views/ProjectsView.vue'), meta: { titleKey: 'docTitle.projects' } },
   { path: '/projects/:id', name: 'project-detail', component: () => import('./views/ProjectDetailView.vue'), meta: { titleKey: 'docTitle.detail' } },
   { path: '/contact', redirect: { path: '/', hash: '#contact' } },
-  { path: '/support', redirect: { path: '/', hash: '#support' } },
+  { path: '/support', redirect: { path: '/about', hash: '#support' } },
   { path: '/admin', name: 'admin', component: () => import('./views/AdminView.vue'), meta: { title: 'Admin · MEIKEN' } },
   { path: '/admin/about', name: 'admin-about', component: () => import('./views/AdminAboutEditorView.vue'), meta: { title: '关于页面 · Admin · MEIKEN' } },
   { path: '/admin/projects/new', name: 'admin-project-new', component: () => import('./views/AdminProjectEditorView.vue'), meta: { title: '新建项目 · Admin · MEIKEN' } },
@@ -31,6 +31,7 @@ export function createAppRouter(history: RouterHistory) {
     routes,
     scrollBehavior(to, _from, savedPosition) {
       if (savedPosition) return savedPosition
+      if (to.path === '/' && to.hash === '#support') return false // 首页水合后转到关于页。
       // 只定位已知锚点；私有 Admin 入口的 access 片段不是 CSS 选择器。
       const anchors = ['#home', '#about', '#projects', '#contact', '#support', '#admin-about', '#admin-projects', '#admin-contact', '#admin-donation', '#main']
       if (anchors.includes(to.hash)) {

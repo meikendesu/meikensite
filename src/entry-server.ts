@@ -131,8 +131,8 @@ async function loadInitialSiteMethods(url: string, env?: Env): Promise<SiteMetho
   const pathname = new URL(url, 'https://example.invalid').pathname
   const isProjectPage = pathname === '/projects-list' || pathname === '/projects' || pathname.startsWith('/projects/')
   if (pathname !== '/' && pathname !== '/about' && !isProjectPage) return []
-  // 公开页的页脚使用真实联系方式。首页同时预加载捐助数据。
-  const category: SiteMethodCategory | null = pathname === '/' ? null : 'contact'
+  // 公开页的页脚使用真实联系方式。关于页同时预加载捐助数据。
+  const category: SiteMethodCategory | null = pathname === '/about' ? null : 'contact'
   const query = env.DB.prepare(
     `SELECT id, category, method_key AS methodKey, name, description, value, icon,
       action_type AS actionType, qr_enabled AS qrEnabled, is_enabled AS enabled,
@@ -141,7 +141,7 @@ async function loadInitialSiteMethods(url: string, env?: Env): Promise<SiteMetho
   )
   const result = await (category ? query.bind(category) : query).all<SiteMethodRow>().catch(error => {
     // 子页的页脚允许稍后重试，与正文的服务端渲染独立。
-    if (category) return { results: [] as SiteMethodRow[] }
+    if (pathname !== '/') return { results: [] as SiteMethodRow[] }
     throw error
   })
   return result.results.map((method) => ({
@@ -156,7 +156,7 @@ export async function render(url: string, request?: Request, env?: Env) {
   initLocale()
 
   const pathname = new URL(url, 'https://example.invalid').pathname
-  const contentUrl = ['/contact', '/support'].includes(pathname) ? '/' : url
+  const contentUrl = pathname === '/contact' ? '/' : pathname === '/support' ? '/about' : url
 
   const [{ projects, pagination: projectPagination }, siteMethods, aboutContent] = await Promise.all([
     loadInitialProjects(contentUrl, env),

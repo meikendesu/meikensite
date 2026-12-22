@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, inject, onMounted, ref, watch } from 'vue'
 import SiteBanner from '../components/SiteBanner.vue'
+import SupportView from './SupportView.vue'
 import { locale, t } from '../i18n'
 import { AboutStoreKey } from '../data/about'
 import { beginPageLoading } from '../data/pageLoading'
@@ -31,23 +32,24 @@ watch(locale, loadContent)
     :class="embedded ? 'home-section about-section' : 'site-wrap public-main'" :tabindex="embedded ? undefined : -1">
     <SiteBanner v-if="!embedded" :title="t('home.about')" :subtitle="t('home.bannerSubtitle')" />
     <h2 v-else>{{ t('home.about') }}</h2>
-    <div v-if="content" class="content-columns">
-      <div>
-        <h2>{{ content.introHeading }}</h2>
-        <p>{{ content.introParagraph1 }}</p>
-        <p v-if="content.introParagraph2">{{ content.introParagraph2 }}</p>
-        <h2 v-if="content.heroTitleLine1 || content.heroTitleLine2">{{ content.heroTitleLine1 }}{{ content.heroTitleLine2 }}</h2>
-        <p v-if="content.heroCopy">{{ content.heroCopy }}</p>
+    <div class="content-columns">
+      <div class="about-copy">
+        <template v-if="content">
+          <h2>{{ content.introHeading }}</h2>
+          <p>{{ content.introParagraph1 }}</p>
+          <p v-if="content.introParagraph2">{{ content.introParagraph2 }}</p>
+          <h2 v-if="content.heroTitleLine1 || content.heroTitleLine2">{{ content.heroTitleLine1 }}{{ content.heroTitleLine2 }}</h2>
+          <p v-if="content.heroCopy">{{ content.heroCopy }}</p>
+          <dl v-if="content.facts.length" class="detail-facts">
+            <div v-for="(fact, index) in content.facts" :key="`${index}-${fact.label}`">
+              <dt>{{ fact.label }}</dt><dd>{{ fact.value }}</dd>
+            </div>
+          </dl>
+          <router-link class="outline-button" to="/projects-list">{{ t('home.browseProjects') }}</router-link>
+        </template>
+        <p v-if="loadError" class="form-message error" role="alert">{{ loadError }} <button class="text-button" type="button" @click="loadContent">{{ t('common.retry') }}</button></p>
       </div>
-      <aside class="content-side">
-        <dl v-if="content.facts.length" class="detail-facts">
-          <div v-for="(fact, index) in content.facts" :key="`${index}-${fact.label}`">
-            <dt>{{ fact.label }}</dt><dd>{{ fact.value }}</dd>
-          </div>
-        </dl>
-        <router-link class="outline-button" to="/projects-list">{{ t('home.browseProjects') }}</router-link>
-      </aside>
+      <SupportView v-if="!embedded" />
     </div>
-    <p v-if="loadError" class="form-message error" role="alert">{{ loadError }} <button class="text-button" type="button" @click="loadContent">{{ t('common.retry') }}</button></p>
   </component>
 </template>
