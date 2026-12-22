@@ -152,7 +152,7 @@ npm run deploy
 
 `npm run deploy` 会先构建并部署 Worker，再运行 `scripts/prewarm-translations.ts` 请求线上公开接口；AI 调用始终发生在已部署的 Worker 内。Cloudflare Workers Builds 保持 Build command 为 `npm run build`，并将 Deploy command 设置为 `npm run deploy:worker`，避免重复构建，同时让 GitHub 后续每次推送都自动完成部署和预热。自定义域名变化时，可通过 `MEIKEN_SITE_URL=https://你的域名 npm run translations:prewarm` 指定预热地址。
 
-英语和日语翻译使用 Cloudflare Workers AI 的免费额度；繁体中文转换不消耗 AI 额度。额度耗尽或模型暂时不可用时，语言切换器会明确提示失败并继续显示简体中文，不会改写源内容。相同源内容、语言和翻译版本会直接复用 D1 缓存。
+英语和日语翻译使用 Cloudflare Workers AI 的免费额度；繁体中文转换不消耗 AI 额度。额度耗尽或模型暂时不可用时，语言切换器会提示自动翻译失败。自动翻译的内容可以回退到简体中文，手动填写的页脚仍使用所选语言。相同源内容、语言和翻译版本会直接复用 D1 缓存。
 
 生产私有入口格式如下，请勿公开或提交真实密钥：
 

@@ -20,8 +20,8 @@ const activePage = computed(() => {
   if (route.path === '/projects-list' || route.path.startsWith('/projects/')) return 'projects'
   if (route.path === '/') return 'home'
 })
-watch(locale, () => {
-  if (typeof route.meta.titleKey === 'string') document.title = t(route.meta.titleKey)
+watch(() => typeof route.meta.titleKey === 'string' ? t(route.meta.titleKey) : undefined, title => {
+  if (title) document.title = title
 })
 async function loadSiteCopy(requestedLocale: Locale) {
   const cache = siteCopy.value

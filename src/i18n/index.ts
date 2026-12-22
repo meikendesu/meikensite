@@ -32,16 +32,19 @@ function applyDocumentLocale(value: Locale) {
 }
 
 export async function setLocale(value: Locale) {
-  if (value !== 'zh-CN' && !translatedMessages[value]) {
-    const response = await fetch(versionedTranslationUrl(`/api/translations/ui?locale=${encodeURIComponent(value)}`))
-    const data = await response.json().catch(() => ({})) as { messages?: TranslationObject; error?: string }
-    if (!response.ok || !data.messages) throw new Error(data.error || '自动翻译失败，请稍后重试。')
-    translatedMessages[value] = data.messages
+  try {
+    if (value !== 'zh-CN' && !translatedMessages[value]) {
+      const response = await fetch(versionedTranslationUrl(`/api/translations/ui?locale=${encodeURIComponent(value)}`))
+      const data = await response.json().catch(() => ({})) as { messages?: TranslationObject; error?: string }
+      if (!response.ok || !data.messages) throw new Error(data.error || '自动翻译失败，请稍后重试。')
+      translatedMessages[value] = data.messages
+    }
+  } finally {
+    // 自动翻译失败时，手动维护的文案仍使用访客选中的语言。
+    locale.value = value
+    if (typeof localStorage !== 'undefined') localStorage.setItem(STORAGE_KEY, value)
+    applyDocumentLocale(value)
   }
-
-  locale.value = value
-  if (typeof localStorage !== 'undefined') localStorage.setItem(STORAGE_KEY, value)
-  applyDocumentLocale(value)
 }
 
 export async function restoreSavedLocale() {

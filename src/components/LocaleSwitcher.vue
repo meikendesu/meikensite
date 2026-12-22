@@ -20,10 +20,6 @@ function closeMenu(restoreFocus = false) {
 }
 async function choose(code: Locale) {
   if (switching.value) return
-  if (code === locale.value) {
-    closeMenu(true)
-    return
-  }
   const finishLoading = beginPageLoading()
   switching.value = true
   error.value = ''
