@@ -408,11 +408,15 @@ h1 { font-size: clamp(40px, 3.4vw, 64px); }
   .admin-group-heading small { font-size: 10px; }.admin-help { font-size: 11px; }
 }
 @media (max-width: 520px) {
+  .site-nav:not(.admin-nav) { flex-wrap: nowrap; }
+  .site-nav:not(.admin-nav) > a { display: grid; place-items: center; min-width: 0; overflow-wrap: anywhere; text-align: center; }
+  .site-nav > a, .locale-switcher-trigger { padding-inline: 8px; }
+  .locale-switcher { display: flex; }
   .locale-full { display: none; }
   .locale-short { display: inline; }
 }
 @media (max-width: 360px) {
-  .site-nav > a, .locale-switcher-trigger { padding-inline: 6px; font-size: 14px; }
+  .site-nav > a, .locale-switcher-trigger { padding-inline: 4px; font-size: 14px; }
 }
 @media (prefers-contrast: more) {
   :root { --muted: var(--ink); --separator: var(--ink); }
