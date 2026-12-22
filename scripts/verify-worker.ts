@@ -133,6 +133,7 @@ function statement(sql: string) {
       }
       if (sql.includes('COUNT(*) AS count FROM projects')) return { count: 1 }
       if (sql.includes('title AS name') && sql.includes('FROM projects WHERE slug = ?')) {
+        if (params[0] === 'database-error') throw new Error('Simulated D1 error')
         return params[0] === projectRow.slug ? projectRowForSsr() : null
       }
       if (sql.includes('FROM projects WHERE id = ?') && sql.includes('executable_object_key')) {
@@ -716,24 +717,38 @@ for (const [pathname, expectedText] of [
 
 await assertErrorPage('/route-that-does-not-exist', 404, 404)
 await assertErrorPage('/500', 500, 500)
-await assertErrorPage('/projects/%E0%A4%A', 500, 500)
+await assertErrorPage('/projects/database-error', 500, 500)
+for (const path of ['/projects/missing', '/projects/missing/', '/projects/%E0%A4%A']) {
+  const missing = await request(path)
+  assert.equal(missing.status, 404, `${path} 应返回 HTTP 404`)
+  assert.match(await missing.text(), /<h1>项目不存在<\/h1>/, `${path} 应预渲染项目不存在提示`)
+}
+
+const originalMarkdown = projectRow.markdown
+try {
+  projectRow.markdown = '## 原样保留 $&'
+  const literalDetail = await request('/projects/wawawa/')
+  assert.equal(literalDetail.status, 200, '带尾斜线的详情链接应正常打开')
+  const html = await literalDetail.text()
+  assert.match(html, /<h2>原样保留 \$&amp;<\/h2>/, 'SSR 应保留原始文本')
+  const state = html.match(/<script>window\.__MEIKEN_STATE__=(.*?)<\/script>/s)?.[1]
+  assert.ok(state, '应注入有效的 hydration 数据')
+  assert.equal(JSON.parse(state).projects[0].markdown, projectRow.markdown)
+} finally {
+  projectRow.markdown = originalMarkdown
+}
 
 const asset = await request('/fonts/verify.woff2', false)
 assert.equal(asset.status, 206, '静态资源回退状态码')
 assert.equal(await asset.text(), 'static asset fallback', '静态资源回退响应')
 
 const prewarmRequests: string[] = []
-const prewarmResult = await prewarmTranslations(origin, (async (input) => {
+const fetchPrewarm: typeof fetch = async (input) => {
   const url = new URL(input instanceof Request ? input.url : input)
   prewarmRequests.push(`${url.pathname}${url.search}`)
-  if (url.pathname === '/api/projects' && url.searchParams.get('locale') === 'zh-CN') {
-    return Response.json({
-      projects: [{ slug: projectRow.slug }],
-      pagination: { page: 1, pageSize: 10, total: 1, totalPages: 1 }
-    })
-  }
-  return Response.json({ ok: true })
-}) as typeof fetch)
+  return request(`${url.pathname}${url.search}`, false)
+}
+const prewarmResult = await prewarmTranslations(origin, fetchPrewarm)
 assert.deepEqual(prewarmResult, { origin, requests: 21, projects: 1, pages: 1 }, '预热摘要')
 assert.equal(prewarmRequests.length, 22, '预热应先读取简体中文项目索引，再覆盖全部目标语言内容')
 for (const locale of ['zh-TW', 'en', 'ja']) {
@@ -741,6 +756,19 @@ for (const locale of ['zh-TW', 'en', 'ja']) {
 }
 assert.ok(prewarmRequests.includes('/api/projects/wawawa?locale=ja'), '预热应覆盖项目详情')
 assert.ok(prewarmRequests.includes('/api/site-methods?category=donation&locale=en'), '预热应覆盖捐助方式')
+
+prewarmRequests.length = 0
+const invalidPrewarmPath = '/api/translations/ui?locale=zh-TW'
+await assert.rejects(prewarmTranslations(origin, async (input, init) => {
+  const url = new URL(input instanceof Request ? input.url : input)
+  if (`${url.pathname}${url.search}` === invalidPrewarmPath) {
+    prewarmRequests.push(invalidPrewarmPath)
+    return new Response('<html>维护中</html>', { headers: { 'content-type': 'text/html' } })
+  }
+  return fetchPrewarm(input, init)
+}), /响应缺少预期的 JSON 数据/)
+assert.equal(prewarmRequests.filter(path => path === invalidPrewarmPath).length, 3, '无效响应应重试')
+assert.ok(prewarmRequests.includes('/api/projects/wawawa?locale=ja'), '部分失败后仍应预热其余目标')
 
 console.log('✓ 已知路由返回 SSR 200')
 console.log('✓ Turnstile 校验要求正确 action、hostname、token 与 Worker secret')
@@ -754,8 +782,8 @@ console.log('✓ 繁体中文使用 OpenCC 台湾词汇转换且不调用 AI')
 console.log('✓ 英语与日语使用 Gemma 4 的结构化输出，并提供对应语言的默认页脚')
 console.log('✓ 联系方式名称与说明、捐助方式标题保持简体中文')
 console.log('✓ 未授权 Admin 与独立编辑路由返回 HTTP 404')
-console.log('✓ 未知路由渲染现有 404 页并返回 HTTP 404')
+console.log('✓ 未知路由和不存在的项目返回 HTTP 404，SSR 原样保留文案')
 console.log('✓ /500 渲染现有 500 页并返回 HTTP 500')
 console.log('✓ SSR 异常渲染现有 500 页并返回 HTTP 500')
 console.log('✓ 静态资源请求仍由 ASSETS binding 回退处理')
-console.log('✓ 部署后预热覆盖三种目标语言及全部公开内容')
+console.log('✓ 部署后预热覆盖三种目标语言，能识别无效响应并继续处理其余目标')

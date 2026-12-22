@@ -8,6 +8,7 @@ declare global {
     __MEIKEN_STATE__?: {
       projects?: Project[]
       projectPagination?: ProjectPagination
+      missingProjectSlug?: string
       siteMethods?: SiteMethod[]
       aboutContent?: AboutContent | null
       homeContent?: HomeContentState | null

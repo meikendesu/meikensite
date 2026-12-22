@@ -48,23 +48,25 @@ async function choose(code: Locale) {
       @click="toggle"
       @keydown.esc="closeMenu(true)"
     >
-      <span class="locale-full">{{ current.label }}</span>
+      <span class="locale-full" :lang="current.code">{{ current.label }}</span>
       <span class="locale-short" aria-hidden="true">{{ current.short }}</span>
       <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
     </button>
     <Transition name="dropdown-pop">
       <div
-        v-if="open"
+        v-show="open"
         id="site-language-menu"
         class="locale-switcher-menu"
-        role="menu"
+        role="group"
+        :aria-label="t('language.label')"
         @keydown.esc="closeMenu(true)"
       >
         <button
           v-for="o in options"
           :key="o.code"
           type="button"
-          role="menuitem"
+          :lang="o.code"
+          :aria-pressed="locale === o.code"
           :disabled="switching"
           :class="{ active: locale === o.code }"
           @click="choose(o.code)"

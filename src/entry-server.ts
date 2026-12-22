@@ -57,10 +57,13 @@ function normalizeProjectRow(project: ProjectRow): Project {
 }
 
 // 服务端入口：按请求 URL 渲染对应页面为 HTML 字符串
-async function loadInitialProjects(url: string, env?: Env): Promise<{ projects: Project[]; pagination: ProjectPagination }> {
+async function loadInitialProjects(pathname: string, env?: Env): Promise<{
+  projects: Project[]
+  pagination: ProjectPagination
+  missingProjectSlug?: string
+}> {
   const empty = { projects: [], pagination: { page: 1, pageSize: 10, total: 0, totalPages: 1 } }
   if (!env?.DB) return empty
-  const pathname = new URL(url, 'https://example.invalid').pathname
   if (pathname === '/projects-list' || pathname === '/projects' || pathname === '/') {
     const [result, countRow] = await Promise.all([
       env.DB.prepare(
@@ -83,8 +86,14 @@ async function loadInitialProjects(url: string, env?: Env): Promise<{ projects: 
       pagination: { page: 1, pageSize: 10, total, totalPages: Math.max(1, Math.ceil(total / 10)) }
     }
   }
-  if (pathname.startsWith('/projects/')) {
-    const slug = decodeURIComponent(pathname.slice('/projects/'.length))
+  const projectRoute = pathname.match(/^\/projects\/([^/]+)$/i)
+  if (projectRoute) {
+    let slug = projectRoute[1]
+    try {
+      slug = decodeURIComponent(slug)
+    } catch {
+      return { ...empty, missingProjectSlug: slug }
+    }
     const row = await env.DB.prepare(
       `SELECT id, slug, tag, title AS name, description AS desc, markdown,
         is_published AS published, published_at AS publishedAt,
@@ -97,10 +106,7 @@ async function loadInitialProjects(url: string, env?: Env): Promise<{ projects: 
         cover_uploaded_at AS coverUploadedAt
        FROM projects WHERE slug = ? AND is_published = 1`
     ).bind(slug).first<ProjectRow>()
-    return {
-      ...empty,
-      projects: row ? [normalizeProjectRow(row)] : []
-    }
+    return row ? { ...empty, projects: [normalizeProjectRow(row)] } : { ...empty, missingProjectSlug: slug }
   }
   return empty
 }
@@ -114,8 +120,8 @@ function parseFacts(value: string): AboutFact[] {
   }
 }
 
-async function loadInitialAbout(url: string, env?: Env): Promise<AboutContent | null> {
-  if (!env?.DB || !['/', '/about'].includes(new URL(url, 'https://example.invalid').pathname)) return null
+async function loadInitialAbout(pathname: string, env?: Env): Promise<AboutContent | null> {
+  if (!env?.DB || !['/', '/about'].includes(pathname)) return null
   const row = await env.DB.prepare(
     `SELECT locale, hero_title_line_1 AS heroTitleLine1, hero_title_line_2 AS heroTitleLine2,
       hero_copy AS heroCopy, intro_heading AS introHeading,
@@ -128,9 +134,8 @@ async function loadInitialAbout(url: string, env?: Env): Promise<AboutContent | 
   return { ...content, facts: parseFacts(factsJson) }
 }
 
-async function loadInitialSiteMethods(url: string, env?: Env): Promise<SiteMethod[]> {
+async function loadInitialSiteMethods(pathname: string, env?: Env): Promise<SiteMethod[]> {
   if (!env?.DB) return []
-  const pathname = new URL(url, 'https://example.invalid').pathname
   const isProjectPage = pathname === '/projects-list' || pathname === '/projects' || pathname.startsWith('/projects/')
   if (pathname !== '/' && pathname !== '/about' && !isProjectPage) return []
   // 公开页的页脚使用真实联系方式。关于页同时预加载捐助数据。
@@ -157,14 +162,14 @@ export async function render(url: string, request?: Request, env?: Env) {
   // 服务端只渲染简体中文源内容；访客主动选择语言后再由客户端请求翻译。
   initLocale()
 
-  const pathname = new URL(url, 'https://example.invalid').pathname
-  const contentUrl = pathname === '/contact' ? '/' : pathname === '/support' ? '/about' : url
+  const pathname = new URL(url, 'https://example.invalid').pathname.replace(/\/$/, '') || '/'
+  const contentPath = pathname === '/contact' ? '/' : pathname === '/support' ? '/about' : pathname
   const isAdmin = pathname === '/admin' || pathname.startsWith('/admin/')
 
-  const [{ projects, pagination: projectPagination }, siteMethods, aboutContent, homeContent] = await Promise.all([
-    loadInitialProjects(contentUrl, env),
-    loadInitialSiteMethods(contentUrl, env),
-    loadInitialAbout(contentUrl, env),
+  const [{ projects, pagination: projectPagination, missingProjectSlug }, siteMethods, aboutContent, homeContent] = await Promise.all([
+    loadInitialProjects(contentPath, env),
+    loadInitialSiteMethods(contentPath, env),
+    loadInitialAbout(contentPath, env),
     !isAdmin && env?.DB
       ? readHomeContent(env.DB).then((content): HomeContentState => ({ locale: 'zh-CN', content })).catch(() => null)
       : null
@@ -173,6 +178,7 @@ export async function render(url: string, request?: Request, env?: Env) {
     url,
     initialProjects: projects,
     initialProjectPagination: projectPagination,
+    initialMissingProjectSlug: missingProjectSlug,
     initialSiteMethods: siteMethods,
     initialAboutContent: aboutContent,
     initialHomeContent: homeContent
@@ -181,6 +187,6 @@ export async function render(url: string, request?: Request, env?: Env) {
   await router.isReady()
 
   const html = await renderToString(app)
-  const status = Number(router.currentRoute.value.meta?.code) || 200
-  return { html, locale: locale.value, projects, projectPagination, siteMethods, aboutContent, homeContent, status }
+  const status = Number(router.currentRoute.value.meta?.code) || (missingProjectSlug === undefined ? 200 : 404)
+  return { html, locale: locale.value, projects, projectPagination, missingProjectSlug, siteMethods, aboutContent, homeContent, status }
 }

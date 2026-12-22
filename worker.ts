@@ -1423,14 +1423,15 @@ async function renderPage(renderUrl: string, request: Request, env: Env, origin:
   const state = JSON.stringify({
     projects: rendered.projects,
     projectPagination: rendered.projectPagination,
+    missingProjectSlug: rendered.missingProjectSlug,
     siteMethods: rendered.siteMethods,
     aboutContent: rendered.aboutContent,
     homeContent: rendered.homeContent
   }).replace(/</g, '\\u003c')
   const full = template
-    .replace('<div id="app"></div>', `<div id="app">${rendered.html}</div>`)
+    .replace('<div id="app"></div>', () => `<div id="app">${rendered.html}</div>`)
     .replace('<html lang="zh-CN">', `<html lang="${rendered.locale}">`)
-    .replace('</body>', `<script>window.__MEIKEN_STATE__=${state}</script></body>`)
+    .replace('</body>', () => `<script>window.__MEIKEN_STATE__=${state}</script></body>`)
 
   return new Response(full, {
     status: statusOverride ?? rendered.status,

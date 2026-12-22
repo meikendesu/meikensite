@@ -7,6 +7,7 @@ try {
   const { render } = await server.ssrLoadModule('/src/entry-server.ts')
   const { createApp } = await server.ssrLoadModule('/src/app.ts')
   const { createSiteMethodStore } = await server.ssrLoadModule('/src/data/siteMethods.ts')
+  const { locale, setLocale, t, initLocale } = await server.ssrLoadModule('/src/i18n/index.ts')
   const about = {
     locale: 'zh-CN', heroTitleLine1: '真实个人介绍，', heroTitleLine2: '来自后台。',
     heroCopy: '个人说明', introHeading: '自我介绍', introParagraph1: '后台维护的介绍正文。',
@@ -59,6 +60,8 @@ try {
   assert.equal(home.siteMethods.length, 3, '首页只预加载已启用的联系方式')
   assert.ok(!home.html.includes('id="support"'), '捐助区只在关于页展示')
   assert.match(home.html, /<header class="site-header".*?class="locale-switcher-trigger".*?<\/header>/s, '语言选择应位于公开页头')
+  assert.match(home.html, /id="site-language-menu"[^>]*role="group"[^>]*style="display:none;?"/, '收起的语言选项应隐藏并保留控件关联')
+  assert.match(home.html, /lang="zh-CN" aria-pressed="true"/, '当前语言应提供选中状态')
   const footer = home.html.match(/<footer class="site-footer".*?<\/footer>/s)?.[0] || ''
   assert.ok(footer)
   const contactIcons = [...footer.matchAll(/<(a|button) ([^>]+)><i class="([^"]+)" aria-hidden="true"><\/i><\/\1>/g)]
@@ -144,7 +147,23 @@ try {
   } finally {
     globalThis.fetch = originalFetch
   }
-  console.log('✓ 参考布局 SSR、后台数据、旧链接定位、独立页面和空状态验证通过')
+
+  pending.length = 0
+  globalThis.fetch = () => new Promise<Response>(resolve => pending.push(resolve))
+  try {
+    const savedLocaleRequest = setLocale('ja')
+    const chosenLocaleRequest = setLocale('en')
+    pending[1](Response.json({ messages: { language: { label: 'Language' } } }))
+    await chosenLocaleRequest
+    pending[0](Response.json({ messages: { language: { label: '言語' } } }))
+    await savedLocaleRequest
+    assert.equal(locale.value, 'en', '延迟返回的旧语言请求不能覆盖最新选择')
+    assert.equal(t('language.label'), 'Language')
+  } finally {
+    initLocale()
+    globalThis.fetch = originalFetch
+  }
+  console.log('✓ SSR 布局、后台数据、旧链接、独立页面、空状态和语言请求顺序验证通过')
 } finally {
   await server.close()
 }

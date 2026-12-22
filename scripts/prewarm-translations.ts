@@ -6,14 +6,40 @@ const DEFAULT_SITE_URL = 'https://983765.xyz'
 
 type FetchLike = typeof fetch
 type ProjectListResponse = {
-  projects?: Array<{ slug?: string }>
-  pagination?: { totalPages?: number }
+  projects: Array<{ slug: string }>
+  pagination: { totalPages: number }
 }
 
 function normalizeOrigin(value: string) {
   const url = new URL(value)
   if (!['http:', 'https:'].includes(url.protocol)) throw new Error('预热地址必须使用 http 或 https。')
   return url.origin
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+function isExpectedResponse(pathname: string, data: unknown): boolean {
+  if (!isObject(data)) return false
+  switch (pathname) {
+    case '/api/projects':
+      return Array.isArray(data.projects)
+        && data.projects.every(project => isObject(project) && typeof project.slug === 'string' && project.slug.length > 0)
+        && isObject(data.pagination)
+        && typeof data.pagination.totalPages === 'number'
+        && Number.isSafeInteger(data.pagination.totalPages) && data.pagination.totalPages >= 1
+    case '/api/translations/ui':
+      return isObject(data.messages)
+    case '/api/home':
+      return data.content === null || isObject(data.content)
+    case '/api/about':
+      return isObject(data.content)
+    case '/api/site-methods':
+      return Array.isArray(data.methods)
+    default:
+      return isObject(data.project)
+  }
 }
 
 async function requestJson(fetchImpl: FetchLike, url: URL, attempts = 3): Promise<Record<string, unknown>> {
@@ -24,12 +50,15 @@ async function requestJson(fetchImpl: FetchLike, url: URL, attempts = 3): Promis
         headers: { accept: 'application/json', 'user-agent': 'meikensite-translation-prewarm/1.0' },
         signal: AbortSignal.timeout(120_000)
       })
-      const data = await response.json().catch(() => ({})) as Record<string, unknown>
+      const data: unknown = await response.json().catch(() => null)
       if (!response.ok) {
-        const message = typeof data.error === 'string' ? data.error : `HTTP ${response.status}`
+        const message = isObject(data) && typeof data.error === 'string' ? data.error : `HTTP ${response.status}`
         throw new Error(`${url.pathname}${url.search}: ${message}`)
       }
-      return data
+      if (!isExpectedResponse(url.pathname, data)) {
+        throw new Error(`${url.pathname}${url.search}: 响应缺少预期的 JSON 数据。`)
+      }
+      return data as Record<string, unknown>
     } catch (error) {
       lastError = error
       if (attempt < attempts) await new Promise((resolveDelay) => setTimeout(resolveDelay, attempt * 1000))
@@ -61,10 +90,8 @@ export async function prewarmTranslations(
     url.searchParams.set('page', String(page))
     url.searchParams.set('locale', 'zh-CN')
     const data = await requestJson(fetchImpl, url) as ProjectListResponse
-    for (const project of data.projects || []) {
-      if (project.slug) projectSlugs.add(project.slug)
-    }
-    return Math.max(1, Number(data.pagination?.totalPages || 1))
+    for (const project of data.projects) projectSlugs.add(project.slug)
+    return data.pagination.totalPages
   }
 
   const totalPages = await sourcePage(1)
@@ -97,11 +124,17 @@ export async function prewarmTranslations(
   }
 
   let completed = 0
+  const failures: string[] = []
   await runWithConcurrency(requests, 2, async (url) => {
-    await requestJson(fetchImpl, url)
-    completed += 1
-    console.log(`[翻译预热 ${completed}/${requests.length}] ${url.pathname}${url.search}`)
+    try {
+      await requestJson(fetchImpl, url)
+      completed += 1
+      console.log(`[翻译预热 ${completed}/${requests.length}] ${url.pathname}${url.search}`)
+    } catch (error) {
+      failures.push(error instanceof Error ? error.message : String(error))
+    }
   })
+  if (failures.length) throw new Error(`有 ${failures.length} 个目标预热失败：\n${failures.join('\n')}`)
 
   return { origin, requests: requests.length, projects: projectSlugs.size, pages: totalPages }
 }

@@ -1,4 +1,4 @@
-# MEIKEN 1.5.0 · Vue 3 + Vite SSR
+# MEIKEN 1.6.0 · Vue 3 + Vite SSR
 
 Vue 3 + Cloudflare Workers SSR 个人站。项目文章、关于页面内容和管理员认证数据存储在 Cloudflare D1，项目封面与可执行文件存储在私有 Cloudflare R2 存储桶。
 
@@ -46,7 +46,8 @@ meikensite/
 ## 常用命令
 
 ```bash
-npm install
+npm ci                      # 按锁文件安装依赖，推荐使用 Node.js 24 LTS
+npm run verify              # 依次执行类型、界面、动效、生产构建与 Worker 回归验证
 npm run dev                 # 仅启动 Vite 客户端，不包含 Worker API
 npm run typecheck           # 生成 Worker 绑定类型并检查全部 TypeScript/Vue 文件
 npm run verify:ui           # 验证参考布局 SSR、真实内容注入、旧链接定位和独立页面
@@ -59,6 +60,8 @@ npm run db:migrate:local    # 初始化本地 D1
 npm run dev:worker          # 构建并启动完整 Worker + D1 环境
 ```
 
+依赖审计可用 `npm audit --registry=https://registry.npmjs.org`，此命令使用 npm 官方审计接口。
+
 ## 页面路由
 
 | 路径 | 用途 |
@@ -67,7 +70,7 @@ npm run dev:worker          # 构建并启动完整 Worker + D1 环境
 | `/about` | 关于页左侧显示介绍与个人信息，右侧显示捐助方式 |
 | `/projects-list` | 已发布项目列表，每页 10 条，支持按标签筛选当前页 |
 | `/projects` | 兼容旧列表链接，重定向至 `/projects-list` |
-| `/projects/:slug` | Markdown 项目详情 |
+| `/projects/:slug` | Markdown 项目详情，已通过访问验证的访客请求不存在的项目时返回 HTTP 404 |
 | `/contact` | 兼容旧链接，定位到 `/#contact` |
 | `/support` | 与旧书签 `/#support` 一样，定位到 `/about#support` |
 | `/admin` | 私有管理员入口；未授权访问返回 HTTP 404 |

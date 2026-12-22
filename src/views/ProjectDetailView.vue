@@ -14,7 +14,7 @@ const slug = String(route.params.id || '')
 const loadError = ref('')
 const project = computed(() => projectStore.getProjectBySlug(slug))
 const hasContent = computed(() => Boolean(project.value?.markdown.trim()))
-const loading = ref(!hasContent.value)
+const loading = ref(!hasContent.value && !projectStore.isProjectMissing(slug))
 const previous = ref<Project>()
 const next = ref<Project>()
 let adjacentRequest: AbortController | undefined
@@ -24,7 +24,7 @@ async function loadProject(force = false) {
   if (hasContent.value && !force) return
   const finishPageLoading = beginPageLoading()
   loadError.value = ''
-  loading.value = true
+  loading.value = !projectStore.isProjectMissing(slug)
   try {
     await projectStore.loadProject(slug, force)
   } catch (error) {

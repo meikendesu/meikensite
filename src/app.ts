@@ -13,6 +13,7 @@ interface CreateAppOptions {
   url?: string
   initialProjects?: Project[]
   initialProjectPagination?: ProjectPagination
+  initialMissingProjectSlug?: string
   initialSiteMethods?: SiteMethod[]
   initialAboutContent?: AboutContent | null
   initialHomeContent?: HomeContentState | null
@@ -24,13 +25,14 @@ export function createApp({
   url,
   initialProjects = [],
   initialProjectPagination,
+  initialMissingProjectSlug,
   initialSiteMethods = [],
   initialAboutContent = null,
   initialHomeContent = null
 }: CreateAppOptions = {}) {
   const app = createSSRApp(App)
   app.component('PageHeader', PageHeader)
-  app.provide(ProjectStoreKey, createProjectStore(initialProjects, initialProjectPagination))
+  app.provide(ProjectStoreKey, createProjectStore(initialProjects, initialProjectPagination, initialMissingProjectSlug))
   app.provide(SiteMethodStoreKey, createSiteMethodStore(initialSiteMethods))
   app.provide(AboutStoreKey, createAboutStore(initialAboutContent))
   app.provide(HomeContentKey, ref<HomeContentCache>(

@@ -12,6 +12,7 @@ export interface ProjectStore {
   hasCurrentProjectPage: ComputedRef<boolean>
   loadProjects(page?: number, force?: boolean): Promise<Project[]>
   loadProject(slug: string, force?: boolean): Promise<Project | null>
+  isProjectMissing(slug: string): boolean
   getProjectBySlug(slug: string): Project | undefined
 }
 
@@ -26,13 +27,15 @@ export async function fetchProjectPage(page: number, requestedLocale = locale.va
 
 export function createProjectStore(
   initialProjects: Project[] = [],
-  initialPagination: ProjectPagination = DEFAULT_PAGINATION
+  initialPagination: ProjectPagination = DEFAULT_PAGINATION,
+  initialMissingProjectSlug?: string
 ): ProjectStore {
   const projects = ref<Project[]>(initialPagination.total > 0 ? initialProjects : initialProjects.filter(project => !project.markdown))
   const pagination = ref<ProjectPagination>({ ...initialPagination })
   // 项目详情 SSR 也会注入单篇文章；只有带列表总数时才视为列表已加载。
   const loaded = ref(initialProjects.length > 0 && initialPagination.total > 0)
   const loadedListLocale = ref(initialProjects.length ? 'zh-CN' : '')
+  let missingProjectSlug = initialMissingProjectSlug
   const hasCurrentProjectPage = computed(() => loaded.value && loadedListLocale.value === locale.value)
   const details = shallowReactive(new Map<string, Project>(
     initialProjects.filter(project => project.markdown).map(project => [`zh-CN:${project.slug}`, project])
@@ -61,14 +64,19 @@ export function createProjectStore(
     }
     if (!response.ok) throw new Error(t('detail.loadFailed'))
     const { project } = await response.json() as { project: Project }
+    if (missingProjectSlug === slug) missingProjectSlug = undefined
     // 详情单独缓存，避免项目之间跳转时把文章混入列表的当前页。
     details.set(key, project)
     return project
+  }
+
+  function isProjectMissing(slug: string) {
+    return slug === missingProjectSlug
   }
 
   function getProjectBySlug(slug: string) {
     return details.get(`${locale.value}:${slug}`) || projects.value.find((project) => project.slug === slug)
   }
 
-  return { projects, pagination, loaded, hasCurrentProjectPage, loadProjects, loadProject, getProjectBySlug }
+  return { projects, pagination, loaded, hasCurrentProjectPage, loadProjects, loadProject, isProjectMissing, getProjectBySlug }
 }

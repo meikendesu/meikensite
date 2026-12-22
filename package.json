@@ -1,7 +1,7 @@
 {
   "name": "meikensite-vue",
   "private": true,
-  "version": "1.5.0",
+  "version": "1.6.0",
   "type": "module",
   "scripts": {
     "prebuild": "tsx scripts/generate-icon-catalog.ts",
@@ -13,6 +13,7 @@
     "verify:ui": "tsx scripts/verify-ui-design.ts",
     "verify:motion": "tsx scripts/verify-motion.ts",
     "verify:worker": "npm run build && tsx scripts/verify-worker.ts",
+    "verify": "npm run typecheck && npm run verify:ui && npm run verify:motion && npm run verify:worker",
     "preview": "vite preview --outDir dist/client",
     "db:migrate:local": "wrangler d1 migrations apply meikensite-db --local",
     "db:migrate:remote": "wrangler d1 migrations apply meikensite-db --remote",
@@ -22,12 +23,11 @@
   },
   "dependencies": {
     "@fortawesome/fontawesome-free": "^7.3.1",
-    "@vue/server-renderer": "^3.5.41",
-    "markdown-it": "^15.0.0",
+    "@vue/server-renderer": "^3.5.48",
+    "markdown-it": "^15.2.0",
     "opencc-js": "^1.4.1",
     "qrcode": "^1.5.4",
-    "vue": "^3.4.21",
-    "vue-i18n": "^11.4.8",
+    "vue": "^3.5.48",
     "vue-router": "^4.3.0"
   },
   "devDependencies": {
@@ -39,8 +39,8 @@
     "tailwindcss": "^4.3.3",
     "tsx": "^4.23.12",
     "typescript": "~5.9.3",
-    "vite": "^6.4.3",
+    "vite": "^6.4.6",
     "vue-tsc": "^3.3.10",
-    "wrangler": "^4.123.0"
+    "wrangler": "^4.176.2"
   }
 }
