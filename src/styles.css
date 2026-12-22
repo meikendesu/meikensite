@@ -149,7 +149,7 @@ h1 { font-size: clamp(40px, 3.4vw, 64px); }
   transition: background .15s, color .15s;
   text-align: center;
 }
-.banner-button { color: #000; background: #fff; border-color: #fff; }
+.banner-button { max-width: 100%; overflow-wrap: anywhere; color: #000; background: #fff; border-color: #fff; }
 .banner-button:hover { color: #fff; background: transparent; }
 .banner-button:focus-visible { outline-color: #fff; }
 .banner-error { margin-top: 16px; color: #fff; }

@@ -10,6 +10,7 @@ declare module '*dist/server/entry-server.js' {
     projectPagination: unknown
     siteMethods: unknown[]
     aboutContent: unknown
+    homeContent: unknown
     status: number
   }>
 }

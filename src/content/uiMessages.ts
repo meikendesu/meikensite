@@ -1,3 +1,7 @@
+import { DEFAULT_HOME_CONTENT } from './home'
+
+const { noProjects, ...homeBannerMessages } = DEFAULT_HOME_CONTENT
+
 export type TranslationValue = string | TranslationObject | TranslationValue[]
 
 export interface TranslationObject {
@@ -32,14 +36,7 @@ export const UI_MESSAGES_ZH_CN: TranslationObject = {
     copied: '已复制。'
   },
   home: {
-    bannerTitle: 'MEIKENです',
-    bannerSubtitle: '一个不正经的???',
-    latestProject: '最新项目',
-    viewLatest: '查看最新项目',
-    browseProjects: '浏览全部项目',
-    aboutTileTitle: '谁这么神秘?',
-    aboutTileSubtitle: '想视奸我么',
-    viewAbout: '去看看',
+    ...homeBannerMessages,
     footerCredit: '本网站由AI辅助制作',
     hello: '你好，',
     iAm: '我是',
@@ -56,7 +53,7 @@ export const UI_MESSAGES_ZH_CN: TranslationObject = {
     explore: '探索项目',
     moreProjects: '查看更多项目',
     backTop: '回到顶部',
-    noProjects: '新的作品正在路上。'
+    noProjects
   },
   projects: {
     allTags: '全部',

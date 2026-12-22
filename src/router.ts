@@ -15,6 +15,7 @@ const routes: RouteRecordRaw[] = [
   { path: '/contact', redirect: { path: '/', hash: '#contact' } },
   { path: '/support', redirect: { path: '/about', hash: '#support' } },
   { path: '/admin', name: 'admin', component: () => import('./views/AdminView.vue'), meta: { title: 'Admin · MEIKEN' } },
+  { path: '/admin/home', name: 'admin-home', component: () => import('./views/AdminHomeEditorView.vue'), meta: { title: '首页文案 · Admin · MEIKEN' } },
   { path: '/admin/about', name: 'admin-about', component: () => import('./views/AdminAboutEditorView.vue'), meta: { title: '关于页面 · Admin · MEIKEN' } },
   { path: '/admin/projects/new', name: 'admin-project-new', component: () => import('./views/AdminProjectEditorView.vue'), meta: { title: '新建项目 · Admin · MEIKEN' } },
   { path: '/admin/projects/:id/edit', name: 'admin-project-edit', component: () => import('./views/AdminProjectEditorView.vue'), meta: { title: '编辑项目 · Admin · MEIKEN' } },

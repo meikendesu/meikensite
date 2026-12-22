@@ -4,6 +4,8 @@ import QRCode from 'qrcode'
 import { ConverterFactory } from 'opencc-js/core'
 import { from as openccFrom, to as openccTo } from 'opencc-js/preset/cn2t'
 import type { AboutContent, Locale } from './src/types'
+import { DEFAULT_HOME_CONTENT, validateHomeContent, type HomeContent } from './src/content/home'
+import { readHomeContent, saveHomeContent } from './src/data/homeContentDb'
 import { UI_MESSAGES_ZH_CN, type TranslationObject, type TranslationValue } from './src/content/uiMessages'
 import { TRANSLATION_VERSION } from './src/content/translationConfig'
 
@@ -698,6 +700,10 @@ async function prewarmAboutTranslations(db: D1Database, ai: Ai) {
   await prewarmTargetLocales((locale) => translateAboutForLocale(db, ai, content, locale))
 }
 
+function translateHomeForLocale(db: D1Database, ai: Ai, content: HomeContent, targetLocale: Locale) {
+  return translatedWithCache(db, ai, 'home', 'main', targetLocale, content, 'public homepage headlines and button labels')
+}
+
 async function prewarmSiteMethodTranslations(db: D1Database, ai: Ai, category: string) {
   const methods = await listSiteMethods(db, category)
   await prewarmTargetLocales((locale) => translateSiteMethodsForLocale(db, ai, category, methods, locale))
@@ -804,6 +810,17 @@ async function handleApi(request: Request, env: Env, pathname: string, ctx: Exec
         'public website interface copy'
       )
       return json({ locale: localeValue, messages }, 200, { 'cache-control': 'public, max-age=300' })
+    } catch (error) {
+      return translationFailure(pathname, error)
+    }
+  }
+
+  if (request.method === 'GET' && pathname === '/api/home') {
+    const localeValue = requestUrl.searchParams.get('locale') || 'zh-CN'
+    if (!isLocale(localeValue)) return json({ error: '语言无效。' }, 400)
+    const content = await readHomeContent(env.DB)
+    try {
+      return json({ content: content ? await translateHomeForLocale(env.DB, env.AI, content, localeValue) : null })
     } catch (error) {
       return translationFailure(pathname, error)
     }
@@ -1208,6 +1225,18 @@ async function handleApi(request: Request, env: Env, pathname: string, ctx: Exec
     return json({ projects: await listProjects(env.DB, true) })
   }
 
+  if (request.method === 'GET' && pathname === '/api/admin/home') {
+    return json({ content: await readHomeContent(env.DB) || DEFAULT_HOME_CONTENT })
+  }
+
+  if (request.method === 'POST' && pathname === '/api/admin/home') {
+    const { content, error } = validateHomeContent(await readJson(request))
+    if (!content) return json({ error }, 400)
+    await saveHomeContent(env.DB, content)
+    scheduleTranslationPrewarm(ctx, 'home', prewarmTargetLocales(locale => translateHomeForLocale(env.DB, env.AI, content, locale)))
+    return json({ content })
+  }
+
   if (request.method === 'GET' && pathname === '/api/admin/about') {
     return json({ content: await getAboutContent(env.DB, 'zh-CN') })
   }
@@ -1388,7 +1417,8 @@ async function renderPage(renderUrl: string, request: Request, env: Env, origin:
     projects: rendered.projects,
     projectPagination: rendered.projectPagination,
     siteMethods: rendered.siteMethods,
-    aboutContent: rendered.aboutContent
+    aboutContent: rendered.aboutContent,
+    homeContent: rendered.homeContent
   }).replace(/</g, '\\u003c')
   const full = template
     .replace('<div id="app"></div>', `<div id="app">${rendered.html}</div>`)

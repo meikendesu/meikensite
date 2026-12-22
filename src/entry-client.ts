@@ -12,7 +12,8 @@ const initialProjects = window.__MEIKEN_STATE__?.projects || []
 const initialProjectPagination = window.__MEIKEN_STATE__?.projectPagination
 const initialSiteMethods = window.__MEIKEN_STATE__?.siteMethods || []
 const initialAboutContent = window.__MEIKEN_STATE__?.aboutContent || null
-const { app, router } = createApp({ initialProjects, initialProjectPagination, initialSiteMethods, initialAboutContent })
+const initialHomeContent = window.__MEIKEN_STATE__?.homeContent || null
+const { app, router } = createApp({ initialProjects, initialProjectPagination, initialSiteMethods, initialAboutContent, initialHomeContent })
 
 router.isReady().then(() => {
   app.mount('#app')

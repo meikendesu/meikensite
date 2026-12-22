@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import worker, { verifyTurnstileToken } from '../worker'
 import { prewarmTranslations } from './prewarm-translations'
+import { DEFAULT_HOME_CONTENT, type HomeContent } from '../src/content/home'
 
 const origin = 'https://local.test'
 const template = await readFile(new URL('../dist/client/index.html', import.meta.url), 'utf8')
@@ -67,6 +68,8 @@ const donationMethodRow = {
 }
 
 const translationCache = new Map<string, { sourceHash: string; translatedJson: string }>()
+let hasHomeTable = false
+let homeContentJson: string | undefined
 const executableBody = new TextEncoder().encode('mock-apk-download')
 const coverBody = new TextEncoder().encode('mock-cover-image')
 
@@ -112,6 +115,10 @@ function statement(sql: string) {
       return this
     },
     async first() {
+      if (sql.includes('FROM home_content')) {
+        if (!hasHomeTable) throw new Error('D1_ERROR: no such table: home_content: SQLITE_ERROR')
+        return homeContentJson ? { contentJson: homeContentJson } : null
+      }
       if (sql.includes('FROM translation_cache')) {
         const cached = translationCache.get(`${params[0]}|${params[1]}|${params[2]}`)
         return cached?.sourceHash === params[3] ? { translatedJson: cached.translatedJson } : null
@@ -176,6 +183,11 @@ function statement(sql: string) {
       return { results: [], success: true }
     },
     async run() {
+      if (sql.includes('CREATE TABLE IF NOT EXISTS home_content')) hasHomeTable = true
+      if (sql.includes('INSERT INTO home_content')) {
+        assert.ok(hasHomeTable, '首次发布应先创建首页内容表')
+        homeContentJson = String(params[0])
+      }
       if (sql.includes('UPDATE projects SET executable_object_key = ?')) {
         projectRow.executable_object_key = String(params[0])
         projectRow.executable_file_name = String(params[1])
@@ -218,7 +230,11 @@ function statement(sql: string) {
 const mockDb = new Proxy({} as D1Database, {
   get(_target, property) {
     if (property === 'prepare') return (sql: string) => statement(sql)
-    if (property === 'batch') return async () => []
+    if (property === 'batch') return async (queries: ReturnType<typeof statement>[]) => {
+      const results = []
+      for (const query of queries) results.push(await query.run())
+      return results
+    }
     return undefined
   }
 })
@@ -461,6 +477,7 @@ assert.match(projectDownload.headers.get('content-disposition') || '', /attachme
 assert.match(projectDownload.headers.get('content-disposition') || '', /wawawa\.apk/, '下载响应应保留管理员上传的文件名')
 assert.equal(projectDownload.headers.get('x-content-type-options'), 'nosniff', '下载响应应禁止 MIME 嗅探')
 
+const adminBackgroundTasks: Promise<unknown>[] = []
 async function adminRequest(pathname: string, init: RequestInit = {}) {
   const headers = new Headers(init.headers)
   headers.set('origin', origin)
@@ -468,7 +485,7 @@ async function adminRequest(pathname: string, init: RequestInit = {}) {
   return worker.fetch(
     new Request(`${origin}${pathname}`, { ...init, headers }),
     turnstileEnv,
-    {} as ExecutionContext
+    { waitUntil: (task: Promise<unknown>) => { adminBackgroundTasks.push(task) } } as ExecutionContext
   )
 }
 
@@ -604,8 +621,34 @@ assert.equal(aiCalls, aiTranslationCases.length + 1, '捐助方式首次请求�
 await request('/api/translations/ui?locale=en')
 assert.equal(aiCalls, aiTranslationCases.length + 1, '相同源内容和语言应命中 D1 翻译缓存')
 
+assert.equal((await request('/api/admin/home', false)).status, 404, '未登录应无法读取首页编辑接口')
+assert.deepEqual(await (await adminRequest('/api/admin/home')).json(), { content: DEFAULT_HOME_CONTENT }, '新数据库默认编辑值')
+const saveHome = (content: HomeContent) => adminRequest('/api/admin/home', {
+  method: 'POST',
+  headers: { 'content-type': 'application/json' },
+  body: JSON.stringify(content)
+})
+assert.equal((await saveHome({ ...DEFAULT_HOME_CONTENT, bannerTitle: '   ' })).status, 400, '空白标题应拒绝保存')
+assert.equal((await saveHome({ ...DEFAULT_HOME_CONTENT, viewAbout: '长'.repeat(37) })).status, 400, '超长按钮文案应拒绝保存')
+assert.equal(hasHomeTable, false, '无效提交不创建表')
+const changedHome = { ...DEFAULT_HOME_CONTENT, bannerTitle: '首页新标题 <示例>', aboutTileTitle: '新版关于入口' }
+assert.deepEqual(await (await saveHome(changedHome)).json(), { content: changedHome }, '首页发布结果')
+await Promise.all(adminBackgroundTasks)
+assert.deepEqual(await (await adminRequest('/api/admin/home')).json(), { content: changedHome }, '重新打开后台应读到已保存文案')
+assert.deepEqual(await (await request('/api/home?locale=zh-CN', false)).json(), { content: changedHome }, '公开首页文案已更新')
+const publishedHome = await (await request('/')).text()
+assert.ok(publishedHome.includes('首页新标题 &lt;示例&gt;'), 'SSR 应渲染并转义首页标题')
+assert.ok(publishedHome.includes('新版关于入口'), 'SSR 应渲染已发布的卡片文案')
+const translatedHome = await (await request('/api/home?locale=en', false)).json() as { content: HomeContent }
+assert.equal(translatedHome.content.aboutTileTitle, '[en] 新版关于入口', '已保存的首页文案支持翻译')
+const updatedHome = { ...changedHome, bannerTitle: '再次编辑的首页标题' }
+assert.equal((await saveHome(updatedHome)).status, 200, '再次保存应更新同一份首页文案')
+await Promise.all(adminBackgroundTasks)
+assert.deepEqual(await (await request('/api/home', false)).json(), { content: updatedHome })
+
 for (const [pathname, expectedText] of [
   ['/admin', '正在检查登录状态'],
+  ['/admin/home', '正在加载首页文案'],
   ['/admin/about', '正在加载关于页面内容'],
   ['/admin/projects/new', '正在加载编辑器'],
   ['/admin/projects/1/edit', '正在加载编辑器'],
@@ -649,6 +692,7 @@ console.log('✓ 项目详情按 D1 元数据显示下载按钮，并通过私�
 console.log('✓ 管理员可上传、替换和移除项目文件，D1 与 R2 状态同步更新')
 console.log('✓ 项目列表和详情按 D1 元数据显示 R2 封面，管理员可上传、替换和移除')
 console.log('✓ 界面、关于、项目列表、项目文章和捐助说明按语言翻译并命中缓存')
+console.log('✓ 首页文案校验、首次保存、再次编辑、SSR、翻译和后台门禁')
 console.log('✓ 繁体中文使用 OpenCC 台湾词汇转换且不调用 AI')
 console.log('✓ 英语与日语使用 Qwen3 30B，兼容结构化 choices 输出')
 console.log('✓ 联系方式名称与说明、捐助方式标题保持简体中文')

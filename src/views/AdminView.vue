@@ -201,6 +201,7 @@ onMounted(async () => {
   if (route.query.saved === 'project') message.value = '项目已保存。'
   if (route.query.saved === 'method') message.value = '方式已保存。'
   if (route.query.saved === 'about') message.value = '关于页面内容已保存。'
+  if (route.query.saved === 'home') message.value = '首页文案已保存。'
   try {
     const accessKey = new URLSearchParams(window.location.hash.slice(1)).get('access')
     if (accessKey) {
@@ -271,6 +272,12 @@ onMounted(async () => {
     </form>
 
     <template v-else-if="status === 'ready'">
+      <section class="admin-panel">
+        <div class="admin-section-title">
+          <div><h2>首页文案</h2><p class="admin-help">编辑首页首屏、项目和关于卡片的标题、说明及按钮。</p></div>
+          <router-link class="work-btn" to="/admin/home">编辑首页文案</router-link>
+        </div>
+      </section>
       <section id="admin-about" class="admin-panel">
         <div class="admin-section-title">
           <div><h2>关于内容</h2><p class="admin-help">在“关于我”页面展示，支持按需翻译。</p></div>

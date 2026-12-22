@@ -1,6 +1,8 @@
 import { renderToString } from 'vue/server-renderer'
 import { createApp } from './app'
 import { initLocale, locale } from './i18n'
+import { readHomeContent } from './data/homeContentDb'
+import type { HomeContentState } from './data/home'
 import type { AboutContent, AboutFact, Project, ProjectPagination, SiteMethod, SiteMethodCategory } from './types'
 
 interface ProjectRow {
@@ -158,22 +160,26 @@ export async function render(url: string, request?: Request, env?: Env) {
   const pathname = new URL(url, 'https://example.invalid').pathname
   const contentUrl = pathname === '/contact' ? '/' : pathname === '/support' ? '/about' : url
 
-  const [{ projects, pagination: projectPagination }, siteMethods, aboutContent] = await Promise.all([
+  const [{ projects, pagination: projectPagination }, siteMethods, aboutContent, homeContent] = await Promise.all([
     loadInitialProjects(contentUrl, env),
     loadInitialSiteMethods(contentUrl, env),
-    loadInitialAbout(contentUrl, env)
+    loadInitialAbout(contentUrl, env),
+    ['/', '/contact'].includes(pathname) && env?.DB
+      ? readHomeContent(env.DB).then((content): HomeContentState => ({ locale: 'zh-CN', content })).catch(() => null)
+      : null
   ])
   const { app, router } = createApp({
     url,
     initialProjects: projects,
     initialProjectPagination: projectPagination,
     initialSiteMethods: siteMethods,
-    initialAboutContent: aboutContent
+    initialAboutContent: aboutContent,
+    initialHomeContent: homeContent
   })
   await router.push(url)
   await router.isReady()
 
   const html = await renderToString(app)
   const status = Number(router.currentRoute.value.meta?.code) || 200
-  return { html, locale: locale.value, projects, projectPagination, siteMethods, aboutContent, status }
+  return { html, locale: locale.value, projects, projectPagination, siteMethods, aboutContent, homeContent, status }
 }
