@@ -5,11 +5,13 @@ import TurnstileWidget from '../components/TurnstileWidget.vue'
 import { adminApi } from '../data/adminApi'
 import { beginPageLoading } from '../data/pageLoading'
 import { SiteMethodStoreKey } from '../data/siteMethods'
+import { ProjectStoreKey } from '../data/projects'
 import type { AdminSession, Project, SiteMethod, SiteMethodCategory } from '../types'
 
 const route = useRoute()
 const router = useRouter()
 const publicMethods = inject(SiteMethodStoreKey)!
+const publicProjects = inject(ProjectStoreKey)!
 const status = ref<'loading' | 'hidden' | 'login' | 'change-password' | 'ready' | 'error'>('loading')
 const message = ref('')
 const error = ref('')
@@ -106,6 +108,7 @@ async function deleteProject(project: Project) {
   clearMessages()
   try {
     await adminApi(`/api/admin/projects/${project.id}`, { method: 'DELETE' })
+    publicProjects.invalidateProjects()
     await loadAdminData()
     message.value = '项目已删除。'
   } catch (requestError) {
@@ -278,7 +281,7 @@ onMounted(async () => {
     <template v-else-if="status === 'ready'">
       <section class="admin-panel">
         <div class="admin-section-title">
-          <div><h2>首页文案</h2><p class="admin-help">编辑首页标题、说明及按钮，也可修改全站页脚文案。</p></div>
+          <div><h2>首页文案与卡片背景</h2><p class="admin-help">编辑首页、项目列表和关于页的背景，也可修改首页和页脚文案。</p></div>
           <router-link class="work-btn" to="/admin/home">编辑首页文案</router-link>
         </div>
       </section>

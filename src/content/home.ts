@@ -1,5 +1,6 @@
 import type { Locale } from '../types'
 import { isLocale, LOCALE_OPTIONS } from './translationConfig'
+import { isBackgroundVersion, SITE_BACKGROUND_FIELDS, type SiteBackgrounds } from './siteBackgrounds'
 
 export const DEFAULT_FOOTER_CONTENT = {
   footerTitle: 'FOLLOW ME',
@@ -23,7 +24,10 @@ export const DEFAULT_HOME_CONTENT = { ...DEFAULT_HOME_PAGE_CONTENT, ...DEFAULT_F
 export type HomePageContent = typeof DEFAULT_HOME_PAGE_CONTENT
 export type FooterContent = typeof DEFAULT_FOOTER_CONTENT
 export type FooterTranslations = Partial<Record<Exclude<Locale, 'zh-CN'>, Partial<FooterContent>>>
-export type HomeContent = typeof DEFAULT_HOME_CONTENT & { footerTranslations?: FooterTranslations }
+export type HomeContent = typeof DEFAULT_HOME_CONTENT & {
+  footerTranslations?: FooterTranslations
+  backgrounds?: SiteBackgrounds
+}
 
 const LOCALIZED_FOOTER_DEFAULTS: FooterTranslations = {
   'zh-TW': { footerCredit: '本網站由AI輔助製作' },
@@ -98,5 +102,14 @@ export function validateHomeContent(body: Record<string, unknown> | null | undef
     }
     if (Object.keys(overrides).length) content.footerTranslations = overrides
   }
+  const backgrounds: SiteBackgrounds = {}
+  const backgroundFields = body?.backgrounds
+  if (backgroundFields && typeof backgroundFields === 'object') {
+    for (const { key } of SITE_BACKGROUND_FIELDS) {
+      const version: unknown = backgroundFields[key]
+      if (isBackgroundVersion(version)) backgrounds[key] = version
+    }
+  }
+  if (Object.keys(backgrounds).length) content.backgrounds = backgrounds
   return { content }
 }

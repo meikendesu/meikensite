@@ -96,6 +96,8 @@ try {
   assert.ok(list.html.includes('后台项目'), '新列表路径应正常渲染项目')
   assert.ok(list.html.includes('class="site-nav"'), '独立列表使用统一顶部导航')
   assert.ok(list.html.includes('class="project-filters"'), '列表应渲染标签筛选入口')
+  assert.match(list.html, /<a\b(?=[^>]*href="\/projects\/real-project")(?=[^>]*class="project-card")[^>]*>.*?class="card-cover".*?class="project-card-copy"/s,
+    '项目封面和正文应位于同一个可点击卡片中')
   function hrefForLabel(html: string, label: string) {
     const link = [...html.matchAll(/<a\b([^>]*)>(.*?)<\/a>/gs)].find(match => match[2].replace(/<[^>]*>/g, '').trim() === label)
     return link?.[1].match(/href="([^"]*)"/)?.[1]
@@ -106,8 +108,10 @@ try {
   assert.ok(aboutPage.html.includes(about.introParagraph1))
   assert.ok(aboutPage.html.includes('mailto:hello@example.com'))
   assert.match(aboutPage.html, /class="about-copy".*?开发者.*?<\/div><aside id="support" class="support-section"/s)
+  assert.equal(hrefForLabel(aboutPage.html, '浏览全部项目'), undefined, '独立关于页应移除浏览全部项目按钮')
+  assert.match(aboutPage.html, /aria-labelledby="support-heading"><h2 id="support-heading">请我喝一杯咖啡吧<\/h2><div class="payment-list">(?:<!--\[-->)?<article class="payment-card">/)
   assert.ok(aboutPage.html.includes('支持创作'), '关于页应渲染后台维护的捐助方式')
-  assert.doesNotMatch(aboutPage.html, /fixture-donation-address|请我喝一杯咖啡吧|每一份小小的支持|support-heading/, '捐助区应隐藏地址和介绍文案')
+  assert.doesNotMatch(aboutPage.html, /fixture-donation-address|每一份小小的支持/, '捐助区应隐藏地址和介绍文案')
   assert.match(aboutPage.html, /class="qr-show-btn"[^>]*aria-label="展示二维码 · 支持入口"><i class="fa-solid fa-qrcode" aria-hidden="true"><\/i><\/button>/)
   assert.match(aboutPage.html, /class="payment-action-btn"[^>]*aria-label="复制 · 支持入口"><i class="fa-regular fa-copy" aria-hidden="true"><\/i><\/button>/)
   assert.ok((await render('/support', undefined, env)).html.includes('支持创作'), '旧捐助路径预渲染关于页的捐助区')

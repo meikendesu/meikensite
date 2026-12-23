@@ -1,4 +1,4 @@
-# MEIKEN 1.6.0 · Vue 3 + Vite SSR
+# MEIKEN 1.7.0 · Vue 3 + Vite SSR
 
 Vue 3 + Cloudflare Workers SSR 个人站。项目文章、关于页面内容和管理员认证数据存储在 Cloudflare D1，项目封面与可执行文件存储在私有 Cloudflare R2 存储桶。
 
@@ -16,7 +16,7 @@ Vue 3 + Cloudflare Workers SSR 个人站。项目文章、关于页面内容和�
 - Cloudflare Workers + Assets
 - Cloudflare Workers AI（访客选择语言后按需翻译公开内容）
 - Cloudflare D1（项目文章、管理员密码哈希、登录会话）
-- Cloudflare R2（管理员上传的项目封面、可执行文件与安装包）
+- Cloudflare R2（管理员上传的页面背景、项目封面、可执行文件与安装包）
 - Markdown It（安全模式，不执行文章中的原始 HTML）
 - Font Awesome Free 7（本地依赖，不再依赖第三方 CDN）
 - 系统字体优先，按语言选择中日韩字体，本地 Noto Sans CJK 用于缺字后备
@@ -74,7 +74,7 @@ npm run dev:worker          # 构建并启动完整 Worker + D1 环境
 | `/contact` | 兼容旧链接，定位到 `/#contact` |
 | `/support` | 与旧书签 `/#support` 一样，定位到 `/about#support` |
 | `/admin` | 私有管理员入口；未授权访问返回 HTTP 404 |
-| `/admin/home` | 编辑首页首屏、卡片与按钮文案，以及全站页脚各语言版本 |
+| `/admin/home` | 编辑首页文案、四处卡片背景，以及全站页脚各语言版本 |
 | `/admin/about` | 简体中文关于页面编辑 |
 | `/admin/projects/new` | 独立的项目与 Markdown 新建页面 |
 | `/admin/projects/:id/edit` | 独立的项目与 Markdown 编辑页面 |
@@ -113,6 +113,8 @@ URL 片段不会发送到 Worker；页面会以同源请求换取最长 12 小�
 9. 加密货币捐助方式填写公开收款地址并勾选“自动生成二维码”后，Worker 会根据数据库中的当前地址生成 SVG 二维码。
 10. 关于页面、项目文章、联系方式与捐助方式都只维护简体中文源内容。繁体中文由 Worker 使用 OpenCC 台湾词汇表即时转换；需要自动翻译的英语和日语文案由 Workers AI 的 Gemma 4 26B A4B 翻译并缓存到 D1。部署完成后会通过线上 Worker 预热缓存，包括首页正文。管理端保存内容后也会在响应返回后后台刷新相关翻译。翻译结果经过结构校验，源内容或翻译版本修改后缓存会自动失效，访客遇到冷缓存时仍有同步翻译兜底。
 11. 在「首页文案」中可以编辑首屏标题和副标题、两个卡片的文案及按钮。全站页脚可按简体中文、繁體中文、English 和日本語分别填写标题、版权上方说明和版权文字。切换编辑语言会保留草稿，点击「保存首页文案」提交所有版本。首页文案按需翻译，页脚优先显示该语言的手填文案。字段留空时，内置文案使用对应语言的默认文字，已自定义的简体中文文案沿用原文。首次成功保存时，Worker 会在现有 D1 中初始化 `home_content` 表。最新项目名称通过「项目文章」编辑。
+
+12. 在「首页文案与卡片背景」中，可以为首页首屏、首页「关于我」卡片、项目列表横幅和关于页横幅分别上传或恢复默认背景。图片支持 JPG、PNG、WebP、AVIF，最多 10 MB，通过 R2 提供并在操作成功后立即生效。首页「最新项目」卡片跟随最新已发布项目的封面。普通项目未设置封面时使用纯色，Wawawa 使用其内置封面。项目列表中各项目的封面仍在对应项目编辑页管理。
 
 密码不会明文保存。Worker 使用 PBKDF2-SHA-256 和随机盐生成密码哈希；会话令牌只以 SHA-256 摘要写入 D1，并通过 `HttpOnly`、`Secure`、`SameSite=Strict` Cookie 发送。
 

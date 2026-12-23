@@ -1,4 +1,10 @@
-import { DEFAULT_FOOTER_CONTENT, validateHomeContent, type HomeContent } from '../content/home'
+import { DEFAULT_FOOTER_CONTENT, DEFAULT_HOME_CONTENT, validateHomeContent, type HomeContent } from '../content/home'
+import type { SiteBackgroundSlot } from '../content/siteBackgrounds'
+
+const CREATE_HOME_CONTENT = `CREATE TABLE IF NOT EXISTS home_content (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  content_json TEXT NOT NULL
+)`
 
 export async function readHomeContent(db: D1Database): Promise<HomeContent | null> {
   let row: { contentJson: string } | null
@@ -18,12 +24,30 @@ export async function readHomeContent(db: D1Database): Promise<HomeContent | nul
 }
 
 export async function saveHomeContent(db: D1Database, content: HomeContent) {
+  const { backgrounds, ...copy } = content
   await db.batch([
-    db.prepare(`CREATE TABLE IF NOT EXISTS home_content (
-      id INTEGER PRIMARY KEY CHECK (id = 1),
-      content_json TEXT NOT NULL
-    )`),
+    db.prepare(CREATE_HOME_CONTENT),
     db.prepare(`INSERT INTO home_content (id, content_json) VALUES (1, ?)
-      ON CONFLICT(id) DO UPDATE SET content_json = excluded.content_json`).bind(JSON.stringify(content))
+      ON CONFLICT(id) DO UPDATE SET content_json = json_patch(
+        excluded.content_json, json_object('backgrounds', json_extract(home_content.content_json, '$.backgrounds'))
+      )`).bind(JSON.stringify(copy))
   ])
+}
+
+export async function replaceSiteBackground(
+  db: D1Database, slot: SiteBackgroundSlot, previous: string | undefined, version: string | null
+) {
+  const path = `$.backgrounds.${slot}`
+  const update = version
+    ? db.prepare(`UPDATE home_content SET content_json = json_set(content_json, ?, ?)
+        WHERE id = 1 AND json_extract(content_json, ?) IS ?`).bind(path, version, path, previous ?? null)
+    : db.prepare(`UPDATE home_content SET content_json = json_remove(content_json, ?)
+        WHERE id = 1 AND json_extract(content_json, ?) IS ?`).bind(path, path, previous ?? null)
+  const results = await db.batch([
+    db.prepare(CREATE_HOME_CONTENT),
+    db.prepare('INSERT INTO home_content (id, content_json) VALUES (1, ?) ON CONFLICT(id) DO NOTHING')
+      .bind(JSON.stringify(DEFAULT_HOME_CONTENT)),
+    update
+  ])
+  return results[2].meta.changes === 1
 }

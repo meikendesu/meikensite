@@ -11,6 +11,7 @@ export interface ProjectStore {
   loaded: Ref<boolean>
   hasCurrentProjectPage: ComputedRef<boolean>
   loadProjects(page?: number, force?: boolean): Promise<Project[]>
+  invalidateProjects(): void
   loadProject(slug: string, force?: boolean): Promise<Project | null>
   isProjectMissing(slug: string): boolean
   getProjectBySlug(slug: string): Project | undefined
@@ -18,8 +19,8 @@ export interface ProjectStore {
 
 export const ProjectStoreKey: InjectionKey<ProjectStore> = Symbol('project-store')
 
-export async function fetchProjectPage(page: number, requestedLocale = locale.value, signal?: AbortSignal) {
-  const response = await fetch(versionedTranslationUrl(`/api/projects?page=${page}&locale=${encodeURIComponent(requestedLocale)}`), { signal })
+export async function fetchProjectPage(page: number, requestedLocale = locale.value, signal?: AbortSignal, cache?: RequestCache) {
+  const response = await fetch(versionedTranslationUrl(`/api/projects?page=${page}&locale=${encodeURIComponent(requestedLocale)}`), { signal, cache })
   if (!response.ok) throw new Error(t('projects.listLoadFailed'))
   const data = await response.json() as { projects?: Project[]; pagination?: ProjectPagination }
   return { projects: data.projects || [], pagination: data.pagination || { ...DEFAULT_PAGINATION, page } }
@@ -35,6 +36,8 @@ export function createProjectStore(
   // 项目详情 SSR 也会注入单篇文章；只有带列表总数时才视为列表已加载。
   const loaded = ref(initialProjects.length > 0 && initialPagination.total > 0)
   const loadedListLocale = ref(initialProjects.length ? 'zh-CN' : '')
+  let listRequestVersion = 0
+  let listInvalidated = false
   let missingProjectSlug = initialMissingProjectSlug
   const hasCurrentProjectPage = computed(() => loaded.value && loadedListLocale.value === locale.value)
   const details = shallowReactive(new Map<string, Project>(
@@ -44,12 +47,25 @@ export function createProjectStore(
   async function loadProjects(page = 1, force = false) {
     const requestedLocale = locale.value
     if (hasCurrentProjectPage.value && pagination.value.page === page && !force) return projects.value
-    const data = await fetchProjectPage(page, requestedLocale)
-    projects.value = data.projects
-    pagination.value = data.pagination
-    loaded.value = true
-    loadedListLocale.value = requestedLocale
-    return projects.value
+    const version = ++listRequestVersion
+    const data = await fetchProjectPage(page, requestedLocale, undefined, listInvalidated ? 'no-store' : undefined)
+    if (version === listRequestVersion) {
+      projects.value = data.projects
+      pagination.value = data.pagination
+      loaded.value = true
+      loadedListLocale.value = requestedLocale
+      listInvalidated = false
+    }
+    return data.projects
+  }
+
+  function invalidateProjects() {
+    listRequestVersion += 1
+    listInvalidated = true
+    loaded.value = false
+    projects.value = []
+    details.clear()
+    missingProjectSlug = undefined
   }
 
   async function loadProject(slug: string, force = false) {
@@ -78,5 +94,5 @@ export function createProjectStore(
     return details.get(`${locale.value}:${slug}`) || projects.value.find((project) => project.slug === slug)
   }
 
-  return { projects, pagination, loaded, hasCurrentProjectPage, loadProjects, loadProject, isProjectMissing, getProjectBySlug }
+  return { projects, pagination, loaded, hasCurrentProjectPage, loadProjects, invalidateProjects, loadProject, isProjectMissing, getProjectBySlug }
 }

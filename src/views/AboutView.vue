@@ -4,9 +4,13 @@ import SiteBanner from '../components/SiteBanner.vue'
 import SupportView from './SupportView.vue'
 import { locale, t } from '../i18n'
 import { AboutStoreKey } from '../data/about'
+import { HomeContentKey } from '../data/home'
 import { beginPageLoading } from '../data/pageLoading'
+import { siteBackgroundUrl } from '../content/siteBackgrounds'
 
 const store = inject(AboutStoreKey)!
+const homeContent = inject(HomeContentKey)!
+const aboutBackground = computed(() => siteBackgroundUrl('aboutBanner', homeContent.value['zh-CN']?.backgrounds?.aboutBanner))
 defineProps<{ embedded?: boolean }>()
 const loadError = ref('')
 const content = computed(() => store.getAbout(locale.value))
@@ -30,7 +34,7 @@ watch(locale, loadContent)
 <template>
   <component :is="embedded ? 'section' : 'main'" :id="embedded ? 'about' : 'main'"
     :class="embedded ? 'home-section about-section' : 'site-wrap public-main'" :tabindex="embedded ? undefined : -1">
-    <SiteBanner v-if="!embedded" :title="t('home.about')" :subtitle="t('home.bannerSubtitle')" />
+    <SiteBanner v-if="!embedded" :title="t('home.about')" :subtitle="t('home.bannerSubtitle')" :background="aboutBackground" />
     <h2 v-else>{{ t('home.about') }}</h2>
     <div class="content-columns">
       <div class="about-copy">
@@ -45,7 +49,7 @@ watch(locale, loadContent)
               <dt>{{ fact.label }}</dt><dd>{{ fact.value }}</dd>
             </div>
           </dl>
-          <router-link class="outline-button" to="/projects-list">{{ t('home.browseProjects') }}</router-link>
+          <router-link v-if="embedded" class="outline-button" to="/projects-list">{{ t('home.browseProjects') }}</router-link>
         </template>
         <p v-if="loadError" class="form-message error" role="alert">{{ loadError }} <button class="text-button" type="button" @click="loadContent">{{ t('common.retry') }}</button></p>
       </div>

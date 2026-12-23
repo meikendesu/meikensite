@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises'
 import worker, { verifyTurnstileToken } from '../worker'
 import { prewarmTranslations } from './prewarm-translations'
 import { DEFAULT_HOME_CONTENT, resolveFooterContent, type HomeContent } from '../src/content/home'
+import { siteBackgroundUrl, type SiteBackgroundSlot } from '../src/content/siteBackgrounds'
 
 const origin = 'https://local.test'
 const template = await readFile(new URL('../dist/client/index.html', import.meta.url), 'utf8')
@@ -187,7 +188,22 @@ function statement(sql: string) {
       if (sql.includes('CREATE TABLE IF NOT EXISTS home_content')) hasHomeTable = true
       if (sql.includes('INSERT INTO home_content')) {
         assert.ok(hasHomeTable, '首次发布应先创建首页内容表')
-        homeContentJson = String(params[0])
+        if (!sql.includes('DO NOTHING') || !homeContentJson) {
+          const existing = JSON.parse(homeContentJson || '{}') as HomeContent
+          const updated = JSON.parse(String(params[0])) as HomeContent
+          homeContentJson = JSON.stringify({ ...updated, backgrounds: existing.backgrounds })
+        }
+      }
+      if (sql.includes('UPDATE home_content SET content_json')) {
+        const content = JSON.parse(homeContentJson!) as HomeContent
+        const slot = String(params[0]).split('.').at(-1) as SiteBackgroundSlot
+        const backgrounds = { ...content.backgrounds }
+        const expected = params.at(-1)
+        if ((backgrounds[slot] ?? null) !== expected) return { success: true, meta: { changes: 0 } }
+        if (sql.includes('json_remove')) delete backgrounds[slot]
+        else backgrounds[slot] = String(params[1])
+        homeContentJson = JSON.stringify({ ...content, backgrounds })
+        return { success: true, meta: { changes: 1 } }
       }
       if (sql.includes('UPDATE projects SET executable_object_key = ?')) {
         projectRow.executable_object_key = String(params[0])
@@ -422,6 +438,7 @@ assert.equal(home.status, 200, '已知路由状态码')
 const homeBody = await home.text()
 assert.match(homeBody, /<div id="app">.+<\/div>/s, '已知路由 SSR 内容')
 assert.doesNotMatch(homeBody, /fonts\.googleapis\.com|fonts\.gstatic\.com/, '首页 SSR 不应请求第三方字体样式表')
+assert.match(homeBody, /<section id="projects"[^>]*style="[^"]*\/api\/projects\/wawawa\/cover\?v=/, '最新项目卡片应直接使用已发布项目封面')
 for (const id of ['home', 'about', 'projects', 'contact']) assert.ok(homeBody.includes(`id="${id}"`), `首页应包含 ${id} 区块`)
 assert.ok(homeBody.includes(aboutRow.intro_paragraph_1), '主页应预渲染关于正文')
 assert.ok(homeBody.includes('mailto:hello@example.com'), '主页应预渲染联系方式')
@@ -702,6 +719,59 @@ assert.deepEqual(await (await adminRequest('/api/admin/home')).json(), {
   content: { ...DEFAULT_HOME_CONTENT, ...legacyPayload }
 })
 
+const uploadBackground = (slot: string, contentType = 'image/webp') => adminRequest(`/api/admin/site-backgrounds/${slot}`, {
+  method: 'PUT', headers: { 'content-type': contentType }, body: coverBody
+})
+const removeBackground = (slot: SiteBackgroundSlot) => adminRequest(`/api/admin/site-backgrounds/${slot}`, { method: 'DELETE' })
+const anonymousBackgroundUpload = await worker.fetch(new Request(`${origin}/api/admin/site-backgrounds/homeAbout`, {
+  method: 'PUT', headers: { origin, 'content-type': 'image/webp' }, body: coverBody
+}), turnstileEnv, {} as ExecutionContext)
+assert.equal(anonymousBackgroundUpload.status, 404, '未登录不能更新卡片背景')
+assert.equal((await uploadBackground('latestProject')).status, 400, '最新项目卡片背景不能单独覆盖')
+assert.equal((await uploadBackground('homeAbout', 'image/svg+xml')).status, 415, '拒绝未支持的背景格式')
+
+let backgroundContent: HomeContent
+for (const [slot, pathname] of [
+  ['homeBanner', '/'], ['homeAbout', '/'], ['projectList', '/projects-list'], ['aboutBanner', '/about']
+] as const) {
+  const uploaded = await uploadBackground(slot)
+  assert.equal(uploaded.status, 200)
+  backgroundContent = (await uploaded.json() as { content: HomeContent }).content
+  const url = siteBackgroundUrl(slot, backgroundContent.backgrounds?.[slot])
+  assert.ok(url, `${slot} 应有版本化 URL`)
+  const page = await (await request(pathname)).text()
+  assert.match(page.split('window.__MEIKEN_STATE__=')[0], new RegExp(url), `${pathname} 应在 SSR 时直接应用 ${slot}`)
+  const image = await request(url, false)
+  assert.equal(image.status, 200)
+  assert.match(image.headers.get('cache-control') || '', /immutable/)
+  assert.deepEqual(new Uint8Array(await image.arrayBuffer()), coverBody)
+}
+const existingBackgrounds = backgroundContent!.backgrounds
+const previousBackgroundUrl = siteBackgroundUrl('homeAbout', existingBackgrounds?.homeAbout)!
+const replacement = await uploadBackground('homeAbout')
+assert.equal(replacement.status, 200)
+backgroundContent = (await replacement.json() as { content: HomeContent }).content
+const replacementBgUrl = siteBackgroundUrl('homeAbout', backgroundContent.backgrounds?.homeAbout)!
+assert.notEqual(replacementBgUrl, previousBackgroundUrl, '替换背景应刷新图片 URL')
+assert.equal((await request(previousBackgroundUrl, false)).status, 404, '应清理被替换的背景图片')
+assert.equal(backgroundContent.backgrounds?.aboutBanner, existingBackgrounds?.aboutBanner, '替换独立卡片不影响其他背景')
+
+const aiCallsBeforeBackground = aiCalls
+const translatedWithBackground = await (await request('/api/home?locale=en', false)).json() as { content: HomeContent }
+assert.deepEqual(translatedWithBackground.content.backgrounds, backgroundContent.backgrounds, '各语言使用相同的背景')
+assert.equal(aiCalls, aiCallsBeforeBackground, '改背景无需重新翻译文案')
+assert.equal((await saveHome({ ...DEFAULT_HOME_CONTENT, bannerTitle: '文字修改' })).status, 200)
+await Promise.all(adminBackgroundTasks)
+const editedCopy = await (await request('/api/home', false)).json() as { content: HomeContent }
+assert.deepEqual(editedCopy.content.backgrounds, backgroundContent.backgrounds, '文本保存应持久保留背景')
+const removed = await removeBackground('homeAbout')
+assert.equal(removed.status, 200)
+const removedCopy = (await removed.json() as { content: HomeContent }).content
+assert.equal(removedCopy.backgrounds?.homeAbout, undefined)
+assert.equal(removedCopy.backgrounds?.homeBanner, backgroundContent.backgrounds?.homeBanner)
+assert.equal((await request(replacementBgUrl, false)).status, 404, '恢复默认应移除旧自定义图片')
+assert.ok(!(await (await request('/')).text()).includes(replacementBgUrl), '恢复默认后 SSR 不再引用已清除的图')
+
 for (const [pathname, expectedText] of [
   ['/admin', '正在检查登录状态'],
   ['/admin/home', '正在加载首页文案'],
@@ -779,6 +849,7 @@ console.log('✓ 管理员可上传、替换和移除项目文件，D1 与 R2 �
 console.log('✓ 项目列表和详情按 D1 元数据显示 R2 封面，管理员可上传、替换和移除')
 console.log('✓ 界面、关于、项目列表、项目文章和捐助说明按语言翻译并命中缓存')
 console.log('✓ 首页文案校验、首次保存、再次编辑、SSR、翻译和后台门禁')
+console.log('✓ 最新项目封面、四处卡片背景的上传、替换、恢复默认及翻译缓存验证通过')
 console.log('✓ 繁体中文使用 OpenCC 台湾词汇转换且不调用 AI')
 console.log('✓ 英语与日语使用 Gemma 4 的结构化输出，并提供对应语言的默认页脚')
 console.log('✓ 联系方式名称与说明、捐助方式标题保持简体中文')

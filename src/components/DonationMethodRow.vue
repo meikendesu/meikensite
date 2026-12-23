@@ -18,7 +18,7 @@ const actionLabel = computed(() => `${t(opensLink.value ? 'common.open' : 'commo
   <article class="payment-card">
     <div class="payment-heading">
       <span class="payment-icon" aria-hidden="true"><i :class="method.icon"></i></span>
-      <div><h2>{{ method.name }}</h2><p v-if="method.description">{{ method.description }}</p></div>
+      <div><h3>{{ method.name }}</h3><p v-if="method.description">{{ method.description }}</p></div>
     </div>
     <div v-if="available" class="payment-actions">
       <button v-if="method.qrEnabled" class="qr-show-btn" type="button" :title="qrLabel" :aria-label="qrLabel" @click="$emit('qr')">

@@ -164,12 +164,14 @@ h1 { font-size: clamp(40px, 3.4vw, 64px); }
 .project-filters button:hover { color: var(--ink); }
 .project-filters button[aria-pressed="true"] { color: var(--ink); border-color: var(--ink); }
 .project-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: clamp(16px, 1.9vw, 36px); }
-.project-card { display: block; min-width: 0; }
+.project-card { display: block; min-width: 0; border: 1px solid var(--separator); background: var(--fill); }
+.project-card:hover, .project-card:focus-visible { border-color: var(--ink); }
+.project-card-copy { padding: 16px; }
 .card-cover { position: relative; aspect-ratio: 16 / 9; background: hsl(var(--card-hue) 22% 17%); color: #fff; font-size: 14px; letter-spacing: .12em; }
 .card-cover span { position: absolute; top: 14px; left: 16px; }
 .project-card-cover { width: 100%; height: 100%; object-fit: cover; }
 .card-cover:has(img) span { background: #15171d; padding-inline: 5px; }
-.project-card h2 { font-size: 28px; margin: 16px 0 2px; text-decoration: underline transparent; text-underline-offset: 6px; transition: text-decoration-color .15s; }
+.project-card h2 { font-size: 28px; margin: 0 0 2px; text-decoration: underline transparent; text-underline-offset: 6px; transition: text-decoration-color .15s; }
 .project-card:hover h2, .project-card:focus-visible h2 { text-decoration-color: currentColor; }
 .project-card p { margin: 0; color: var(--muted); overflow-wrap: anywhere; }
 .card-meta { display: flex; justify-content: space-between; gap: 12px; margin-top: 10px; font-size: 15px; color: var(--muted); border-top: 1px solid var(--separator); padding-top: 10px; }
@@ -237,10 +239,10 @@ h1 { font-size: clamp(40px, 3.4vw, 64px); }
 .contact-row > div, .payment-heading > div { min-width: 0; flex: 1; }
 .contact-row small, .contact-row strong { display: block; overflow-wrap: anywhere; }
 .contact-row small, .payment-heading p { color: var(--muted); font-size: 14px; }
-.payment-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 64px; padding: 10px 0; border-bottom: 1px solid var(--separator); }
-.payment-list > :first-child { padding-top: 0; }
+.payment-list { display: grid; gap: 12px; }
+.payment-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 64px; padding: 9px 12px; border: 1px solid var(--separator); background: var(--fill); }
 .payment-heading { display: flex; align-items: center; gap: 10px; }
-.payment-card .payment-heading h2 { font-size: clamp(16px, 1.25vw, 24px); margin: 0; }
+.payment-card .payment-heading h3 { font-size: clamp(16px, 1.25vw, 24px); margin: 0; }
 .payment-heading p { margin: 4px 0 0; overflow-wrap: anywhere; }
 .payment-actions { display: flex; gap: 8px; }
 .payment-actions button { display: grid; place-items: center; width: 44px; height: 44px; background: var(--square); color: var(--ink); }

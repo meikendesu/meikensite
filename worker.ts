@@ -5,7 +5,8 @@ import { ConverterFactory } from 'opencc-js/core'
 import { from as openccFrom, to as openccTo } from 'opencc-js/preset/cn2t'
 import type { AboutContent, Locale } from './src/types'
 import { DEFAULT_HOME_CONTENT, FOOTER_CONTENT_FIELDS, resolveFooterContent, validateHomeContent, type HomeContent } from './src/content/home'
-import { readHomeContent, saveHomeContent } from './src/data/homeContentDb'
+import { readHomeContent, replaceSiteBackground, saveHomeContent } from './src/data/homeContentDb'
+import { BACKGROUND_IMAGE_TYPES, isBackgroundVersion, isSiteBackgroundSlot, MAX_BACKGROUND_BYTES } from './src/content/siteBackgrounds'
 import { UI_MESSAGES_ZH_CN, type TranslationObject, type TranslationValue } from './src/content/uiMessages'
 import { isLocale, TRANSLATION_VERSION } from './src/content/translationConfig'
 
@@ -698,9 +699,9 @@ async function prewarmAboutTranslations(db: D1Database, ai: Ai) {
 
 async function translateHomeForLocale(db: D1Database, ai: Ai, content: HomeContent, targetLocale: Locale) {
   if (targetLocale === 'zh-CN') return content
-  const { footerTitle, footerCredit, footerCopyright, footerTranslations, ...homeCopy } = content
+  const { footerTitle, footerCredit, footerCopyright, footerTranslations, backgrounds, ...homeCopy } = content
   const translated = await translatedWithCache(db, ai, 'home', 'main', targetLocale, homeCopy, 'public homepage headlines and button labels')
-  return { ...translated, ...resolveFooterContent(content, targetLocale) }
+  return { ...translated, ...resolveFooterContent(content, targetLocale), backgrounds }
 }
 
 async function prewarmSiteMethodTranslations(db: D1Database, ai: Ai, category: string) {
@@ -823,6 +824,20 @@ async function handleApi(request: Request, env: Env, pathname: string, ctx: Exec
     } catch (error) {
       return translationFailure(pathname, error)
     }
+  }
+
+  const publicBackground = request.method === 'GET' && pathname.match(/^\/api\/site-backgrounds\/([^/]+)\/([^/]+)$/)
+  if (publicBackground) {
+    const [, slot, version] = publicBackground
+    if (!isSiteBackgroundSlot(slot) || !isBackgroundVersion(version)) return json({ error: '背景图片不存在。' }, 404)
+    const image = await env.PROJECT_FILES.get(`site-backgrounds/${slot}/${version}`)
+    if (!image) return json({ error: '背景图片不存在。' }, 404)
+    const headers = new Headers()
+    image.writeHttpMetadata(headers)
+    headers.set('content-length', String(image.size))
+    headers.set('cache-control', 'public, max-age=31536000, immutable')
+    headers.set('x-content-type-options', 'nosniff')
+    return new Response(image.body, { headers })
   }
 
   if (request.method === 'GET' && pathname === '/api/about') {
@@ -1060,6 +1075,56 @@ async function handleApi(request: Request, env: Env, pathname: string, ctx: Exec
 
   if (session.must_change_password) return json({ error: '首次使用必须先修改密码。' }, 403)
 
+  const backgroundMatch = pathname.match(/^\/api\/admin\/site-backgrounds\/([^/]+)$/)
+  if (backgroundMatch && (request.method === 'PUT' || request.method === 'DELETE')) {
+    const slot = backgroundMatch[1]
+    if (!isSiteBackgroundSlot(slot)) return json({ error: '背景位置无效。' }, 400)
+
+    const existing = await readHomeContent(env.DB)
+    const previous = existing?.backgrounds?.[slot]
+    let version: string | null = null
+    let objectKey: string | undefined
+
+    if (request.method === 'PUT') {
+      const contentType = uploadedContentType(request)
+      if (!BACKGROUND_IMAGE_TYPES.includes(contentType)) {
+        return json({ error: '背景仅支持 JPG、PNG、WebP 或 AVIF 图片。' }, 415)
+      }
+      if (!request.body) return json({ error: '请选择背景图片。' }, 400)
+      if (Number(request.headers.get('content-length')) > MAX_BACKGROUND_BYTES) {
+        return json({ error: '背景图片不能超过 10 MB。' }, 413)
+      }
+
+      version = crypto.randomUUID()
+      objectKey = `site-backgrounds/${slot}/${version}`
+      const image = await env.PROJECT_FILES.put(objectKey, request.body, { httpMetadata: { contentType } })
+      if (!image.size || image.size > MAX_BACKGROUND_BYTES) {
+        await env.PROJECT_FILES.delete(objectKey)
+        return image.size ? json({ error: '背景图片不能超过 10 MB。' }, 413) : json({ error: '背景图片不能为空。' }, 400)
+      }
+    } else if (!previous) {
+      return json({ content: existing || DEFAULT_HOME_CONTENT })
+    }
+
+    let replaced: boolean
+    try {
+      replaced = await replaceSiteBackground(env.DB, slot, previous, version)
+    } catch (error) {
+      if (objectKey) await env.PROJECT_FILES.delete(objectKey)
+      throw error
+    }
+    if (!replaced) {
+      if (objectKey) await env.PROJECT_FILES.delete(objectKey)
+      return json({ error: '背景已在其他页面更新，请刷新后重试。' }, 409)
+    }
+    if (previous) {
+      await env.PROJECT_FILES.delete(`site-backgrounds/${slot}/${previous}`).catch((error) => {
+        console.error(JSON.stringify({ event: 'site_background_cleanup_failed', slot, message: error.message }))
+      })
+    }
+    return json({ content: await readHomeContent(env.DB) })
+  }
+
   const coverMatch = pathname.match(/^\/api\/admin\/projects\/(\d+)\/cover$/)
   if (coverMatch && (request.method === 'PUT' || request.method === 'DELETE')) {
     const id = Number(coverMatch[1])
@@ -1240,8 +1305,9 @@ async function handleApi(request: Request, env: Env, pathname: string, ctx: Exec
     const { content, error } = validateHomeContent(body)
     if (!content) return json({ error }, 400)
     await saveHomeContent(env.DB, content)
-    scheduleTranslationPrewarm(ctx, 'home', prewarmTargetLocales(locale => translateHomeForLocale(env.DB, env.AI, content, locale)))
-    return json({ content })
+    const saved = await readHomeContent(env.DB) || content
+    scheduleTranslationPrewarm(ctx, 'home', prewarmTargetLocales(locale => translateHomeForLocale(env.DB, env.AI, saved, locale)))
+    return json({ content: saved })
   }
 
   if (request.method === 'GET' && pathname === '/api/admin/about') {

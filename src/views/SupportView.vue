@@ -58,7 +58,8 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <aside id="support" class="support-section" :aria-label="t('support.paymentMethods')">
+  <aside id="support" class="support-section" aria-labelledby="support-heading">
+    <h2 id="support-heading">{{ t('support.title') }}</h2>
     <div class="payment-list">
       <DonationMethodRow v-for="method in methods" :key="method.id" :method="method"
         @qr="openQr(method)" @activate="useMethod(method)" />

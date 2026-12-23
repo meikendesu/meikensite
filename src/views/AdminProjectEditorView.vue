@@ -1,14 +1,16 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, reactive, ref } from 'vue'
+import { computed, inject, nextTick, onMounted, onUnmounted, reactive, ref } from 'vue'
 import MarkdownIt from 'markdown-it'
 import { useRoute, useRouter } from 'vue-router'
 import { adminApi, requireAdminSession, uploadProjectCover, uploadProjectExecutable } from '../data/adminApi'
 import CustomSelect from '../components/CustomSelect.vue'
 import type { Project } from '../types'
 import { beginPageLoading } from '../data/pageLoading'
+import { ProjectStoreKey } from '../data/projects'
 
 const route = useRoute()
 const router = useRouter()
+const projectStore = inject(ProjectStoreKey)!
 const status = ref('loading')
 const error = ref('')
 const markdownInput = ref(null)
@@ -129,6 +131,7 @@ async function saveProject() {
     const message = requestError instanceof Error ? requestError.message : '项目保存失败。'
     error.value = metadataSaved ? `项目内容已保存，但资源处理失败：${message}` : message
   } finally {
+    if (metadataSaved) projectStore.invalidateProjects()
     saving.value = false
   }
 }

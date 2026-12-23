@@ -3,9 +3,13 @@ import { computed, inject, onMounted, ref, watch } from 'vue'
 import SiteBanner from '../components/SiteBanner.vue'
 import { locale, t } from '../i18n'
 import { ProjectStoreKey } from '../data/projects'
+import { HomeContentKey } from '../data/home'
 import { beginPageLoading } from '../data/pageLoading'
+import { siteBackgroundUrl } from '../content/siteBackgrounds'
 
 const projectStore = inject(ProjectStoreKey)!
+const homeContent = inject(HomeContentKey)!
+const listBackground = computed(() => siteBackgroundUrl('projectList', homeContent.value['zh-CN']?.backgrounds?.projectList))
 const { projects, pagination } = projectStore
 const loadError = ref('')
 const loading = ref(false)
@@ -50,7 +54,7 @@ watch(locale, () => load(pagination.value.page, true))
 
 <template>
   <main id="main" tabindex="-1" class="site-wrap public-main">
-    <SiteBanner :title="t('common.projectList')" :subtitle="t('home.bannerSubtitle')" />
+    <SiteBanner :title="t('common.projectList')" :subtitle="t('home.bannerSubtitle')" :background="listBackground" />
     <div id="project-filters" class="project-filters" role="group"
       :aria-label="t(pagination.totalPages > 1 ? 'projects.pageFilterLabel' : 'projects.filterLabel')">
       <button type="button" :aria-pressed="!selectedTag" @click="selectedTag = ''">{{ t('projects.allTags') }}</button>
@@ -64,11 +68,13 @@ watch(locale, () => load(pagination.value.page, true))
             :src="card.project.coverUrl || '/images/wawawa-watch.webp'" alt="" loading="lazy" decoding="async" />
           <span aria-hidden="true">{{ card.number }}</span>
         </div>
-        <h2>{{ card.project.name }}</h2>
-        <p>{{ card.project.desc }}</p>
-        <div class="card-meta">
-          <span>{{ card.tags.join(' / ') }}</span>
-          <time :datetime="card.project.publishedAt">{{ card.project.publishedAt }}</time>
+        <div class="project-card-copy">
+          <h2>{{ card.project.name }}</h2>
+          <p>{{ card.project.desc }}</p>
+          <div class="card-meta">
+            <span>{{ card.tags.join(' / ') }}</span>
+            <time :datetime="card.project.publishedAt">{{ card.project.publishedAt }}</time>
+          </div>
         </div>
       </router-link>
     </section>
