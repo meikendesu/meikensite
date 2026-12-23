@@ -1415,11 +1415,14 @@ async function handleApi(request: Request, env: Env, pathname: string, ctx: Exec
 }
 
 async function renderPage(renderUrl: string, request: Request, env: Env, origin: string, statusOverride?: number) {
-  const rendered = await render(renderUrl, request, env)
-  const templateRes = await env.ASSETS.fetch(new Request(new URL('/index.html', origin)))
-  if (!templateRes.ok) throw new Error(`SSR_TEMPLATE_${templateRes.status}`)
-
-  const template = await templateRes.text()
+  // 模板读取与页面数据、SSR 渲染互相独立，避免串行等待。
+  const [rendered, template] = await Promise.all([
+    render(renderUrl, request, env),
+    env.ASSETS.fetch(new Request(new URL('/index.html', origin))).then((response) => {
+      if (!response.ok) throw new Error(`SSR_TEMPLATE_${response.status}`)
+      return response.text()
+    })
+  ])
   const state = JSON.stringify({
     projects: rendered.projects,
     projectPagination: rendered.projectPagination,

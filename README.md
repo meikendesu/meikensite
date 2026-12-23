@@ -19,7 +19,7 @@ Vue 3 + Cloudflare Workers SSR 个人站。项目文章、关于页面内容和�
 - Cloudflare R2（管理员上传的项目封面、可执行文件与安装包）
 - Markdown It（安全模式，不执行文章中的原始 HTML）
 - Font Awesome Free 7（本地依赖，不再依赖第三方 CDN）
-- 参考稿使用的 Google Sans Flex 和 Noto Sans SC，以及本地 Noto 字体资源
+- 系统字体优先，按语言选择中日韩字体，本地 Noto Sans CJK 用于缺字后备
 
 ## 主要目录
 

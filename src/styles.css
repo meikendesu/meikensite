@@ -12,7 +12,8 @@
   --accent: var(--ink);
   --danger: #a62626;
   --sys-green: #24613b;
-  --site-font-family: "Google Sans Flex", "Noto Sans SC", system-ui, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK", sans-serif;
+  --site-cjk-fonts: "PingFang SC", "Microsoft YaHei";
+  --site-font-family: system-ui, var(--site-cjk-fonts), "Noto Sans CJK", sans-serif;
   --side-space: clamp(16px, 6.7vw, 128px);
   --hero-image: url("/images/reference-banner.svg");
   --safe-top: env(safe-area-inset-top, 0px);
@@ -20,6 +21,9 @@
   box-sizing: border-box;
   padding-block: var(--safe-top) env(safe-area-inset-bottom, 0px);
 }
+
+:root:lang(zh-TW) { --site-cjk-fonts: "PingFang TC", "Microsoft JhengHei"; }
+:root:lang(ja) { --site-cjk-fonts: "Hiragino Sans", "Yu Gothic", Meiryo; }
 
 @media (prefers-color-scheme: dark) {
   :root {
