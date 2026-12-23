@@ -4,7 +4,7 @@ const entranceSelector = [
   '.hero-copy-block > h1', '.hero-copy-block > p', '.hero-actions', '.hero-art',
   '.home-section > h2', '.section-heading', '.about-intro', '.facts-list > div',
   '.featured-project', '.more-projects', '.contact-row', '.payment-card',
-  '.page-hero', '.work-card', '.project-detail-cover', '.detail-download',
+  '.page-hero', '.work-card', '.detail-download',
   '.admin-header', '.admin-panel', '.auth-panel', '.site-footer'
 ].join(',')
 

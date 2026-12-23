@@ -114,8 +114,7 @@ function formatFileSize(size: number | null) {
     <router-link class="project-crumb" to="/projects-list"><span aria-hidden="true">← </span>{{ t('common.projectList') }}</router-link>
     <template v-if="project && hasContent">
       <SiteBanner :title="project.name" :subtitle="project.tag || project.desc"
-        :image="project.coverUrl || (project.slug === 'wawawa' ? '/images/wawawa-watch.webp' : null)"
-        :image-alt="`${project.name} · ${t('projects.coverImage')}`" />
+        :background="project.coverUrl || (project.slug === 'wawawa' ? '/images/wawawa-watch.webp' : undefined)" />
       <div class="content-columns">
         <article class="markdown-body" v-html="rendered"></article>
         <aside class="content-side">

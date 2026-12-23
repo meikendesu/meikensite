@@ -465,8 +465,8 @@ assert.match(projectsPageBody, /\/api\/projects\/wawawa\/cover/, '项目列表�
 const projectDetailPage = await request('/projects/wawawa')
 const projectDetailBody = await projectDetailPage.text()
 assert.equal(projectDetailPage.status, 200, '/projects/wawawa 状态码')
-assert.match(projectDetailBody, /class="project-detail-cover"/, '有封面时项目详情应在横幅中展示封面')
-assert.match(projectDetailBody, /\/api\/projects\/wawawa\/cover/, '项目详情封面应使用同源 R2 图片接口')
+assert.match(projectDetailBody, /<section class="site-banner banner-hero has-banner-background" style="--hero-image:[^"]*\/api\/projects\/wawawa\/cover\?v=/, '项目详情应将上传封面用作横幅背景')
+assert.doesNotMatch(projectDetailBody, /class="banner-square"|class="banner-side-image"/, '项目详情不应显示右侧图片区')
 assert.match(projectDetailBody, /\/api\/projects\/wawawa\/download/, '具有可执行文件的项目详情应显示下载入口')
 assert.match(projectDetailBody, /下载项目文件/, '项目详情下载按钮应有清晰文案')
 
@@ -589,11 +589,11 @@ const removedCover = await request('/api/projects/wawawa/cover')
 assert.equal(removedCover.status, 404, '没有封面的项目图片接口应返回 404')
 const projectWithoutCover = await request('/projects/wawawa')
 const projectWithoutCoverBody = await projectWithoutCover.text()
-assert.match(projectWithoutCoverBody, /src="\/images\/wawawa-watch.webp"/, 'Wawawa 移除上传封面后应使用内置示意图')
-assert.doesNotMatch(projectWithoutCoverBody, /src="\/api\/projects\/wawawa\/cover/, '移除封面后不应继续请求已删除的 R2 图片')
+assert.match(projectWithoutCoverBody, /style="--hero-image:[^"]*\/images\/wawawa-watch.webp/, 'Wawawa 移除上传封面后应使用内置示意图作横幅背景')
+assert.doesNotMatch(projectWithoutCoverBody, /\/api\/projects\/wawawa\/cover|class="banner-square"/, '移除封面后不应引用旧图或显示侧图')
 projectRow.slug = 'plain-project'
 const plainProject = await request('/projects/plain-project')
-assert.doesNotMatch(await plainProject.text(), /class="project-detail-cover"/, '其他未上传封面的项目不应显示空白 Banner')
+assert.doesNotMatch(await plainProject.text(), /class="banner-square"|has-banner-background/, '未上传封面的其他项目应使用默认横幅且不显示侧图')
 projectRow.slug = 'wawawa'
 
 const aiTranslationCases = [
@@ -728,11 +728,13 @@ const anonymousBackgroundUpload = await worker.fetch(new Request(`${origin}/api/
 }), turnstileEnv, {} as ExecutionContext)
 assert.equal(anonymousBackgroundUpload.status, 404, '未登录不能更新卡片背景')
 assert.equal((await uploadBackground('latestProject')).status, 400, '最新项目卡片背景不能单独覆盖')
+assert.equal((await uploadBackground('projectDetailImage')).status, 400, '项目详情不应接受横幅右图')
 assert.equal((await uploadBackground('homeAbout', 'image/svg+xml')).status, 415, '拒绝未支持的背景格式')
 
 let backgroundContent: HomeContent
-for (const [slot, pathname] of [
-  ['homeBanner', '/'], ['homeAbout', '/'], ['projectList', '/projects-list'], ['aboutBanner', '/about']
+for (const [slot, pathname, sideImage] of [
+  ['homeBanner', '/', false], ['homeAbout', '/', false], ['projectList', '/projects-list', false], ['aboutBanner', '/about', false],
+  ['homeBannerImage', '/', true], ['projectListImage', '/projects-list', true], ['aboutBannerImage', '/about', true]
 ] as const) {
   const uploaded = await uploadBackground(slot)
   assert.equal(uploaded.status, 200)
@@ -741,6 +743,7 @@ for (const [slot, pathname] of [
   assert.ok(url, `${slot} 应有版本化 URL`)
   const page = await (await request(pathname)).text()
   assert.match(page.split('window.__MEIKEN_STATE__=')[0], new RegExp(url), `${pathname} 应在 SSR 时直接应用 ${slot}`)
+  if (sideImage) assert.ok(page.includes(`class="banner-side-image" src="${url}"`), `${slot} 应独立渲染为横幅右图`)
   const image = await request(url, false)
   assert.equal(image.status, 200)
   assert.match(image.headers.get('cache-control') || '', /immutable/)
@@ -771,6 +774,14 @@ assert.equal(removedCopy.backgrounds?.homeAbout, undefined)
 assert.equal(removedCopy.backgrounds?.homeBanner, backgroundContent.backgrounds?.homeBanner)
 assert.equal((await request(replacementBgUrl, false)).status, 404, '恢复默认应移除旧自定义图片')
 assert.ok(!(await (await request('/')).text()).includes(replacementBgUrl), '恢复默认后 SSR 不再引用已清除的图')
+const homeSideUrl = siteBackgroundUrl('homeBannerImage', editedCopy.content.backgrounds?.homeBannerImage)!
+assert.equal((await removeBackground('homeBannerImage')).status, 200)
+const homeWithoutSideImage = (await (await request('/')).text()).split('window.__MEIKEN_STATE__=')[0]
+assert.doesNotMatch(homeWithoutSideImage, /class="banner-square"/, '清除首页右图后不显示空白占位')
+assert.ok(homeWithoutSideImage.includes(siteBackgroundUrl('homeBanner', editedCopy.content.backgrounds?.homeBanner)!), '清除右图不影响横幅背景')
+assert.equal((await request(homeSideUrl, false)).status, 404)
+const listAfterHomeImageRemoval = (await (await request('/projects-list')).text()).split('window.__MEIKEN_STATE__=')[0]
+assert.ok(listAfterHomeImageRemoval.includes(siteBackgroundUrl('projectListImage', editedCopy.content.backgrounds?.projectListImage)!), '清除首页右图不影响项目列表右图')
 
 for (const [pathname, expectedText] of [
   ['/admin', '正在检查登录状态'],

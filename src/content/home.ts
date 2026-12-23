@@ -1,6 +1,6 @@
 import type { Locale } from '../types'
 import { isLocale, LOCALE_OPTIONS } from './translationConfig'
-import { isBackgroundVersion, SITE_BACKGROUND_FIELDS, type SiteBackgrounds } from './siteBackgrounds'
+import { isBackgroundVersion, SITE_IMAGE_FIELDS, type SiteBackgrounds } from './siteBackgrounds'
 
 export const DEFAULT_FOOTER_CONTENT = {
   footerTitle: 'FOLLOW ME',
@@ -105,7 +105,7 @@ export function validateHomeContent(body: Record<string, unknown> | null | undef
   const backgrounds: SiteBackgrounds = {}
   const backgroundFields = body?.backgrounds
   if (backgroundFields && typeof backgroundFields === 'object') {
-    for (const { key } of SITE_BACKGROUND_FIELDS) {
+    for (const { key } of SITE_IMAGE_FIELDS) {
       const version: unknown = backgroundFields[key]
       if (isBackgroundVersion(version)) backgrounds[key] = version
     }

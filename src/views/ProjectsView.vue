@@ -9,7 +9,7 @@ import { siteBackgroundUrl } from '../content/siteBackgrounds'
 
 const projectStore = inject(ProjectStoreKey)!
 const homeContent = inject(HomeContentKey)!
-const listBackground = computed(() => siteBackgroundUrl('projectList', homeContent.value['zh-CN']?.backgrounds?.projectList))
+const backgrounds = computed(() => homeContent.value['zh-CN']?.backgrounds)
 const { projects, pagination } = projectStore
 const loadError = ref('')
 const loading = ref(false)
@@ -54,7 +54,9 @@ watch(locale, () => load(pagination.value.page, true))
 
 <template>
   <main id="main" tabindex="-1" class="site-wrap public-main">
-    <SiteBanner :title="t('common.projectList')" :subtitle="t('home.bannerSubtitle')" :background="listBackground" />
+    <SiteBanner :title="t('common.projectList')" :subtitle="t('home.bannerSubtitle')"
+      :background="siteBackgroundUrl('projectList', backgrounds?.projectList)"
+      :image="siteBackgroundUrl('projectListImage', backgrounds?.projectListImage)" />
     <div id="project-filters" class="project-filters" role="group"
       :aria-label="t(pagination.totalPages > 1 ? 'projects.pageFilterLabel' : 'projects.filterLabel')">
       <button type="button" :aria-pressed="!selectedTag" @click="selectedTag = ''">{{ t('projects.allTags') }}</button>

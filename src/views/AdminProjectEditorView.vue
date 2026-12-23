@@ -307,7 +307,7 @@ onUnmounted(revokeCoverPreview)
       <section class="admin-executable-field admin-cover-field" aria-labelledby="project-cover-title">
         <div class="admin-executable-heading">
           <div>
-            <strong id="project-cover-title">项目封面 Banner</strong>
+            <strong id="project-cover-title">项目封面</strong>
             <small>支持 JPG、PNG、WebP 或 AVIF，最大 10 MB；建议使用 16:7 横向图片。</small>
           </div>
           <label class="file-button">{{ existingCover.hasFile ? '选择替换封面' : '选择封面' }}<input ref="coverInput" type="file" accept="image/jpeg,image/png,image/webp,image/avif" @change="selectCover" /></label>

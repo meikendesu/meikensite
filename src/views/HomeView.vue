@@ -62,7 +62,8 @@ watch(locale, loadProjects)
   <main id="main" tabindex="-1" class="site-wrap public-main">
     <div id="home">
       <SiteBanner :title="homeText('bannerTitle')" :subtitle="homeText('bannerSubtitle')"
-        :background="siteBackgroundUrl('homeBanner', backgrounds?.homeBanner)" />
+        :background="siteBackgroundUrl('homeBanner', backgrounds?.homeBanner)"
+        :image="siteBackgroundUrl('homeBannerImage', backgrounds?.homeBannerImage)" />
     </div>
     <div class="home-tiles">
       <section id="projects" class="site-banner home-tile" aria-labelledby="latest-title"

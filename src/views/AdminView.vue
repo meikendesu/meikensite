@@ -281,8 +281,8 @@ onMounted(async () => {
     <template v-else-if="status === 'ready'">
       <section class="admin-panel">
         <div class="admin-section-title">
-          <div><h2>首页文案与卡片背景</h2><p class="admin-help">编辑首页、项目列表和关于页的背景，也可修改首页和页脚文案。</p></div>
-          <router-link class="work-btn" to="/admin/home">编辑首页文案</router-link>
+          <div><h2>首页文案与页面图片</h2><p class="admin-help">设置卡片背景、各页横幅右图，以及首页和页脚文案。</p></div>
+          <router-link class="work-btn" to="/admin/home">编辑首页文案与图片</router-link>
         </div>
       </section>
       <section id="admin-about" class="admin-panel">
