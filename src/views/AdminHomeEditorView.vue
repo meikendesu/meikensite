@@ -2,7 +2,7 @@
 import { computed, inject, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import CustomSelect from '../components/CustomSelect.vue'
-import { HOME_CONTENT_FIELDS, FOOTER_CONTENT_FIELDS, type HomeContent } from '../content/home'
+import { HOME_CONTENT_FIELDS, FOOTER_CONTENT_FIELDS, PAGE_BANNER_SUBTITLE_FIELDS, type HomeContent } from '../content/home'
 import { BACKGROUND_IMAGE_TYPES, MAX_BACKGROUND_BYTES, SITE_BACKGROUND_FIELDS, SITE_BANNER_IMAGE_FIELDS, SITE_IMAGE_FIELDS, siteBackgroundUrl, type SiteBackgroundSlot } from '../content/siteBackgrounds'
 import { isLocale, LOCALE_OPTIONS } from '../content/translationConfig'
 import { adminApi, requireAdminSession } from '../data/adminApi'
@@ -129,13 +129,22 @@ function selectBackground(slot: SiteBackgroundSlot, event: Event) {
     </header>
     <p v-if="loading" class="form-message">正在加载首页文案…</p>
     <form v-else-if="editor" class="admin-panel admin-editor" @submit.prevent="saveContent">
-      <p class="admin-help admin-translation-help">首页文案按访客选择的语言自动翻译。</p>
+      <p class="admin-help admin-translation-help">首页文案和各页横幅副标题按访客选择的语言自动翻译。</p>
       <div class="admin-fields-grid">
         <label v-for="field in HOME_CONTENT_FIELDS" :key="field.key">
           {{ field.label }}
           <input v-model.trim="editor[field.key]" :maxlength="field.maxLength" required />
         </label>
       </div>
+      <section class="admin-about-facts" aria-labelledby="admin-banner-subtitles">
+        <h2 id="admin-banner-subtitles">其他页面横幅副标题</h2>
+        <div class="admin-fields-grid">
+          <label v-for="field in PAGE_BANNER_SUBTITLE_FIELDS" :key="field.key">
+            {{ field.label }}
+            <input v-model.trim="editor[field.key]" :maxlength="field.maxLength" placeholder="留空使用默认文案" />
+          </label>
+        </div>
+      </section>
       <section v-for="group in imageGroups" :key="group.id" class="admin-about-facts" :aria-labelledby="group.id">
         <h2 :id="group.id">{{ group.title }}</h2>
         <p class="admin-help">{{ group.help }}每张图片最多 10 MB，操作立即生效。</p>

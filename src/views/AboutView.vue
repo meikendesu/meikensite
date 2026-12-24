@@ -11,6 +11,8 @@ import { siteBackgroundUrl } from '../content/siteBackgrounds'
 const store = inject(AboutStoreKey)!
 const homeContent = inject(HomeContentKey)!
 const backgrounds = computed(() => homeContent.value['zh-CN']?.backgrounds)
+const bannerSubtitle = computed(() => homeContent.value[locale.value]?.aboutBannerSubtitle
+  ?? homeContent.value['zh-CN']?.aboutBannerSubtitle ?? t('home.bannerSubtitle'))
 defineProps<{ embedded?: boolean }>()
 const loadError = ref('')
 const content = computed(() => store.getAbout(locale.value))
@@ -34,7 +36,7 @@ watch(locale, loadContent)
 <template>
   <component :is="embedded ? 'section' : 'main'" :id="embedded ? 'about' : 'main'"
     :class="embedded ? 'home-section about-section' : 'site-wrap public-main'" :tabindex="embedded ? undefined : -1">
-    <SiteBanner v-if="!embedded" :title="t('home.about')" :subtitle="t('home.bannerSubtitle')"
+    <SiteBanner v-if="!embedded" :title="t('home.about')" :subtitle="bannerSubtitle"
       :background="siteBackgroundUrl('aboutBanner', backgrounds?.aboutBanner)"
       :image="siteBackgroundUrl('aboutBannerImage', backgrounds?.aboutBannerImage)" />
     <h2 v-else>{{ t('home.about') }}</h2>

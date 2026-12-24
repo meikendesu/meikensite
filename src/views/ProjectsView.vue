@@ -10,6 +10,8 @@ import { siteBackgroundUrl } from '../content/siteBackgrounds'
 const projectStore = inject(ProjectStoreKey)!
 const homeContent = inject(HomeContentKey)!
 const backgrounds = computed(() => homeContent.value['zh-CN']?.backgrounds)
+const bannerSubtitle = computed(() => homeContent.value[locale.value]?.projectListSubtitle
+  ?? homeContent.value['zh-CN']?.projectListSubtitle ?? t('home.bannerSubtitle'))
 const { projects, pagination } = projectStore
 const loadError = ref('')
 const loading = ref(false)
@@ -54,7 +56,7 @@ watch(locale, () => load(pagination.value.page, true))
 
 <template>
   <main id="main" tabindex="-1" class="site-wrap public-main">
-    <SiteBanner :title="t('common.projectList')" :subtitle="t('home.bannerSubtitle')"
+    <SiteBanner :title="t('common.projectList')" :subtitle="bannerSubtitle"
       :background="siteBackgroundUrl('projectList', backgrounds?.projectList)"
       :image="siteBackgroundUrl('projectListImage', backgrounds?.projectListImage)" />
     <div id="project-filters" class="project-filters" role="group"

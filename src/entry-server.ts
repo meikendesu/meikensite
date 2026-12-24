@@ -9,6 +9,7 @@ interface ProjectRow {
   id: number
   slug: string
   tag: string
+  bannerSubtitle?: string
   name: string
   desc: string
   markdown: string
@@ -95,7 +96,7 @@ async function loadInitialProjects(pathname: string, env?: Env): Promise<{
       return { ...empty, missingProjectSlug: slug }
     }
     const row = await env.DB.prepare(
-      `SELECT id, slug, tag, title AS name, description AS desc, markdown,
+      `SELECT id, slug, tag, title AS name, description AS desc, markdown, banner_subtitle AS bannerSubtitle,
         is_published AS published, published_at AS publishedAt,
         created_at AS createdAt, updated_at AS updatedAt,
         CASE WHEN executable_object_key IS NOT NULL THEN 1 ELSE 0 END AS hasExecutable,

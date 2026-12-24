@@ -12,6 +12,7 @@ const projectRow = {
   id: 1,
   slug: 'wawawa',
   tag: '安卓应用',
+  banner_subtitle: '摇晃一下，听听声音。',
   title: '摇晃发声程序',
   description: '检测摇晃动作并播放音效。',
   markdown: '## 主要功能\n\n检测摇晃动作并播放音效。',
@@ -86,6 +87,7 @@ function projectRowForSsr() {
     id: projectRow.id,
     slug: projectRow.slug,
     tag: projectRow.tag,
+    bannerSubtitle: projectRow.banner_subtitle,
     name: projectRow.title,
     desc: projectRow.description,
     markdown: projectRow.markdown,
@@ -665,12 +667,16 @@ const saveHome = (content: Partial<HomeContent>) => adminRequest('/api/admin/hom
 })
 assert.equal((await saveHome({ ...DEFAULT_HOME_CONTENT, bannerTitle: '   ' })).status, 400, '空白标题应拒绝保存')
 assert.equal((await saveHome({ ...DEFAULT_HOME_CONTENT, viewAbout: '长'.repeat(37) })).status, 400, '超长按钮文案应拒绝保存')
+assert.equal((await saveHome({ ...DEFAULT_HOME_CONTENT, projectListSubtitle: '长'.repeat(161) })).status, 400, '超长横幅副标题应拒绝保存')
 assert.equal((await saveHome({ ...DEFAULT_HOME_CONTENT, footerTranslations: { en: { footerTitle: 'x'.repeat(61) } } })).status, 400, '其他语言的页脚字段也校验长度')
 assert.equal((await saveHome({ ...DEFAULT_HOME_CONTENT, footerTranslations: { ja: [] } } as unknown as HomeContent)).status, 400, '拒绝无效的页脚语言数据')
 assert.equal(hasHomeTable, false, '无效提交不创建表')
 const changedHome = {
   ...DEFAULT_HOME_CONTENT,
   bannerTitle: '首页新标题 <示例>',
+  bannerSubtitle: '首页专用横幅副标题',
+  projectListSubtitle: '项目列表专用横幅副标题',
+  aboutBannerSubtitle: '关于我专用横幅副标题',
   aboutTileTitle: '新版关于入口',
   footerTitle: '关注作者 <示例>',
   footerCredit: '由站长制作',
@@ -693,8 +699,18 @@ for (const pathname of ['/', '/about', '/projects-list', '/projects/wawawa']) {
   assert.match(html, /<footer class="site-footer".*?<h2>关注作者 &lt;示例&gt;<\/h2>/s, `${pathname} 应显示可编辑的全站页脚标题`)
   assert.match(html, /class="copyright"[^>]*>由站长制作<br>©2028 MEIKEN\. All rights reserved\.<\/p>/, `${pathname} 应显示两行版权`)
 }
+for (const [pathname, subtitle] of [
+  ['/', changedHome.bannerSubtitle], ['/projects-list', changedHome.projectListSubtitle],
+  ['/about', changedHome.aboutBannerSubtitle], ['/projects/wawawa', projectRow.banner_subtitle]
+]) {
+  const html = (await (await request(pathname)).text()).split('window.__MEIKEN_STATE__=')[0]
+  assert.ok(html.includes(subtitle), `${pathname} 应在 SSR 中显示独立的横幅副标题`)
+}
 const translatedHome = await (await request('/api/home?locale=en', false)).json() as { content: HomeContent }
 assert.equal(translatedHome.content.aboutTileTitle, '[en] 新版关于入口', '已保存的首页文案支持翻译')
+assert.equal(translatedHome.content.projectListSubtitle, `[en] ${changedHome.projectListSubtitle}`)
+const japaneseProject = await (await request('/api/projects/wawawa?locale=ja', false)).json()
+assert.equal((japaneseProject as { project: { bannerSubtitle: string } }).project.bannerSubtitle, `[ja] ${projectRow.banner_subtitle}`)
 for (const [locale, overrides] of Object.entries(changedHome.footerTranslations)) {
   const { content } = await (await request(`/api/home?locale=${locale}`, false)).json() as { content: HomeContent }
   assert.equal(content.footerTitle, overrides.footerTitle, `${locale} 页脚显示手动标题`)
@@ -702,10 +718,19 @@ for (const [locale, overrides] of Object.entries(changedHome.footerTranslations)
   assert.equal(content.footerCopyright, 'footerCopyright' in overrides ? overrides.footerCopyright : changedHome.footerCopyright, `${locale} 页脚版权支持回退`)
 }
 const updatedHome = { ...changedHome, bannerTitle: '再次编辑的首页标题' }
-const legacyPayload = Object.fromEntries(Object.entries(updatedHome).filter(([key]) => !key.startsWith('footer')))
+const legacyPayload = Object.fromEntries(Object.entries(updatedHome)
+  .filter(([key]) => !key.startsWith('footer') && key !== 'projectListSubtitle' && key !== 'aboutBannerSubtitle'))
 assert.equal((await saveHome(legacyPayload)).status, 200, '旧版编辑器仍可保存首页文案')
 await Promise.all(adminBackgroundTasks)
-assert.deepEqual(await (await request('/api/home', false)).json(), { content: updatedHome }, '旧版提交应保留已保存的全站页脚')
+assert.deepEqual(await (await request('/api/home', false)).json(), { content: updatedHome }, '旧版提交应保留已保存的副标题和全站页脚')
+const resetSubtitle = await saveHome({ ...updatedHome, projectListSubtitle: '   ' })
+assert.equal(resetSubtitle.status, 200)
+assert.equal((await resetSubtitle.json() as { content: HomeContent }).content.projectListSubtitle, undefined)
+const resetList = (await (await request('/projects-list')).text()).split('window.__MEIKEN_STATE__=')[0]
+assert.ok(resetList.includes(DEFAULT_HOME_CONTENT.bannerSubtitle), '清空自定义副标题应恢复默认')
+await Promise.all(adminBackgroundTasks)
+assert.equal((await saveHome(updatedHome)).status, 200)
+await Promise.all(adminBackgroundTasks)
 const aiCallsBeforeFooterUpdate = aiCalls
 assert.equal((await saveHome({ ...updatedHome, footerTranslations: { en: { footerTitle: '   ' } } })).status, 200, '清空其他语言可恢复回退')
 await Promise.all(adminBackgroundTasks)
@@ -718,6 +743,7 @@ homeContentJson = JSON.stringify(legacyPayload)
 assert.deepEqual(await (await adminRequest('/api/admin/home')).json(), {
   content: { ...DEFAULT_HOME_CONTENT, ...legacyPayload }
 })
+await request('/api/home?locale=en', false)
 
 const uploadBackground = (slot: string, contentType = 'image/webp') => adminRequest(`/api/admin/site-backgrounds/${slot}`, {
   method: 'PUT', headers: { 'content-type': contentType }, body: coverBody
@@ -787,6 +813,7 @@ for (const [pathname, expectedText] of [
   ['/admin', '正在检查登录状态'],
   ['/admin/home', '正在加载首页文案'],
   ['/admin/about', '正在加载关于页面内容'],
+  ['/admin/categories', '正在加载分类'],
   ['/admin/projects/new', '正在加载编辑器'],
   ['/admin/projects/1/edit', '正在加载编辑器'],
   ['/admin/methods/new', '正在加载表单'],

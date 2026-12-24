@@ -3,8 +3,8 @@ import { render } from './dist/server/entry-server.js'
 import QRCode from 'qrcode'
 import { ConverterFactory } from 'opencc-js/core'
 import { from as openccFrom, to as openccTo } from 'opencc-js/preset/cn2t'
-import type { AboutContent, Locale } from './src/types'
-import { DEFAULT_HOME_CONTENT, FOOTER_CONTENT_FIELDS, resolveFooterContent, validateHomeContent, type HomeContent } from './src/content/home'
+import type { AboutContent, Locale, ProjectCategory } from './src/types'
+import { DEFAULT_HOME_CONTENT, FOOTER_CONTENT_FIELDS, PAGE_BANNER_SUBTITLE_FIELDS, resolveFooterContent, validateHomeContent, type HomeContent } from './src/content/home'
 import { readHomeContent, replaceSiteBackground, saveHomeContent } from './src/data/homeContentDb'
 import { BACKGROUND_IMAGE_TYPES, isBackgroundVersion, isSiteBackgroundSlot, MAX_BACKGROUND_BYTES } from './src/content/siteBackgrounds'
 import { UI_MESSAGES_ZH_CN, type TranslationObject, type TranslationValue } from './src/content/uiMessages'
@@ -251,6 +251,7 @@ function normalizeProject(row) {
     tag: row.tag,
     name: row.title,
     desc: row.description,
+    bannerSubtitle: row.banner_subtitle,
     markdown: row.markdown,
     published: Boolean(row.is_published),
     publishedAt: row.published_at,
@@ -301,16 +302,16 @@ function uploadedContentType(request: Request) {
     : 'application/octet-stream'
 }
 
-async function listProjects(db, includeDrafts = false) {
-  const where = includeDrafts ? '' : 'WHERE is_published = 1'
+async function listAdminProjects(db: D1Database) {
   const result = await db.prepare(
     `SELECT id, slug, tag, title, description, markdown, is_published,
       published_at, created_at, updated_at, executable_object_key,
       executable_file_name, executable_size, executable_uploaded_at,
-      cover_object_key, cover_file_name, cover_size, cover_uploaded_at
-       FROM projects ${where} ORDER BY published_at DESC, updated_at DESC, id DESC`
+      cover_object_key, cover_file_name, cover_size, cover_uploaded_at, banner_subtitle, category_id,
+      (SELECT name FROM project_categories WHERE id = projects.category_id) AS category_name
+       FROM projects ORDER BY published_at DESC, updated_at DESC, id DESC`
   ).all()
-  return result.results.map(normalizeProject)
+  return result.results.map(row => ({ ...normalizeProject(row), categoryId: row.category_id, categoryName: row.category_name }))
 }
 
 async function listPublishedProjectPage(db: D1Database, page: number) {
@@ -656,7 +657,10 @@ async function translateProjectListForLocale(db: D1Database, ai: Ai, page: numbe
 
 async function translateProjectForLocale(db: D1Database, ai: Ai, project, targetLocale: Locale) {
   if (targetLocale === 'zh-CN') return project
-  const source = { tag: project.tag, name: project.name, desc: project.desc, markdown: project.markdown }
+  const source = {
+    tag: project.tag, name: project.name, desc: project.desc, markdown: project.markdown,
+    ...(project.bannerSubtitle ? { bannerSubtitle: project.bannerSubtitle } : {})
+  }
   const translated = await translatedWithCache(db, ai, 'project-detail', project.slug, targetLocale, source, 'a Markdown project article')
   return { ...project, ...translated }
 }
@@ -724,7 +728,7 @@ async function prewarmProjectTranslations(db: D1Database, ai: Ai, slug?: string)
     `SELECT id, slug, tag, title, description, markdown, is_published,
       published_at, created_at, updated_at, executable_object_key,
       executable_file_name, executable_size, executable_uploaded_at,
-      cover_object_key, cover_file_name, cover_size, cover_uploaded_at
+      cover_object_key, cover_file_name, cover_size, cover_uploaded_at, banner_subtitle
        FROM projects WHERE slug = ? AND is_published = 1`
   ).bind(slug).first()
   if (!row) return
@@ -967,7 +971,7 @@ async function handleApi(request: Request, env: Env, pathname: string, ctx: Exec
       `SELECT id, slug, tag, title, description, markdown, is_published,
         published_at, created_at, updated_at, executable_object_key,
         executable_file_name, executable_size, executable_uploaded_at,
-        cover_object_key, cover_file_name, cover_size, cover_uploaded_at
+        cover_object_key, cover_file_name, cover_size, cover_uploaded_at, banner_subtitle
          FROM projects WHERE slug = ? AND is_published = 1`
     ).bind(slug).first()
     if (!row) return json({ error: '项目不存在。' }, 404)
@@ -1286,7 +1290,47 @@ async function handleApi(request: Request, env: Env, pathname: string, ctx: Exec
   }
 
   if (request.method === 'GET' && pathname === '/api/admin/projects') {
-    return json({ projects: await listProjects(env.DB, true) })
+    return json({ projects: await listAdminProjects(env.DB) })
+  }
+
+  if (request.method === 'GET' && pathname === '/api/admin/categories') {
+    const { results } = await env.DB.prepare(
+      `SELECT c.id, c.name, COUNT(p.id) AS projectCount FROM project_categories c
+       LEFT JOIN projects p ON p.category_id = c.id GROUP BY c.id ORDER BY c.name, c.id`
+    ).all<ProjectCategory>()
+    return json({ categories: results })
+  }
+
+  if (request.method === 'POST' && pathname === '/api/admin/categories') {
+    const body = await readJson(request)
+    const name = typeof body?.name === 'string' ? body.name.trim() : ''
+    const id = body?.id
+    if (!name || name.length > 60) return json({ error: '分类名称须为 1 到 60 个字符。' }, 400)
+    if (id != null && (typeof id !== 'number' || !Number.isSafeInteger(id) || id < 1)) {
+      return json({ error: '分类 ID 无效。' }, 400)
+    }
+    try {
+      if (id == null) {
+        await env.DB.prepare('INSERT INTO project_categories (name) VALUES (?)').bind(name).run()
+      } else {
+        const result = await env.DB.prepare('UPDATE project_categories SET name = ? WHERE id = ?').bind(name, id).run()
+        if (!result.meta.changes) return json({ error: '分类不存在。' }, 404)
+      }
+    } catch (error) {
+      if (/UNIQUE constraint failed/.test(`${error} ${error?.cause ?? ''}`)) {
+        return json({ error: '分类名称已存在。' }, 409)
+      }
+      throw error
+    }
+    return json({ ok: true })
+  }
+
+  if (request.method === 'DELETE' && pathname.startsWith('/api/admin/categories/')) {
+    const id = Number(pathname.slice('/api/admin/categories/'.length))
+    if (!Number.isSafeInteger(id) || id < 1) return json({ error: '分类 ID 无效。' }, 400)
+    const result = await env.DB.prepare('DELETE FROM project_categories WHERE id = ?').bind(id).run()
+    if (!result.meta.changes) return json({ error: '分类不存在。' }, 404)
+    return json({ ok: true })
   }
 
   if (request.method === 'GET' && pathname === '/api/admin/home') {
@@ -1295,11 +1339,12 @@ async function handleApi(request: Request, env: Env, pathname: string, ctx: Exec
 
   if (request.method === 'POST' && pathname === '/api/admin/home') {
     const body = await readJson(request)
-    const missingFooterFields = FOOTER_CONTENT_FIELDS.filter(({ key }) => !Object.hasOwn(body ?? {}, key))
-    if (body && typeof body === 'object' && (missingFooterFields.length || !Object.hasOwn(body, 'footerTranslations'))) {
-      // 旧版编辑器提交首页字段时，保留现有页脚文案。
+    const missingFields = [...FOOTER_CONTENT_FIELDS, ...PAGE_BANNER_SUBTITLE_FIELDS]
+      .filter(({ key }) => !Object.hasOwn(body ?? {}, key))
+    if (body && typeof body === 'object' && (missingFields.length || !Object.hasOwn(body, 'footerTranslations'))) {
+      // 旧版编辑器提交首页字段时，保留未提交的文案。
       const saved: HomeContent = await readHomeContent(env.DB) || DEFAULT_HOME_CONTENT
-      for (const { key } of missingFooterFields) body[key] = saved[key]
+      for (const { key } of missingFields) body[key] = saved[key]
       if (!Object.hasOwn(body, 'footerTranslations')) body.footerTranslations = saved.footerTranslations
     }
     const { content, error } = validateHomeContent(body)
@@ -1413,9 +1458,17 @@ async function handleApi(request: Request, env: Env, pathname: string, ctx: Exec
     const published = body.published ? 1 : 0
     const publishedAt = String(body.publishedAt || '').trim()
     const updatedAt = String(body.updatedAt || '').trim()
+    const categoryId = body.categoryId
+    const bannerSubtitle = typeof body.bannerSubtitle === 'string' ? body.bannerSubtitle.trim() : null
     if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) return json({ error: 'Slug 只能包含小写字母、数字和连字符。' }, 400)
     if (!title || title.length > 120 || tag.length > 80 || description.length > 500 || markdown.length > 400000) {
       return json({ error: '项目字段为空或超过长度限制。' }, 400)
+    }
+    if (body.bannerSubtitle !== undefined && (bannerSubtitle === null || bannerSubtitle.length > 160)) {
+      return json({ error: '横幅副标题最多 160 个字符。' }, 400)
+    }
+    if (categoryId != null && (typeof categoryId !== 'number' || !Number.isSafeInteger(categoryId) || categoryId < 1)) {
+      return json({ error: '分类 ID 无效。' }, 400)
     }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(publishedAt) || !/^\d{4}-\d{2}-\d{2}$/.test(updatedAt)) {
       return json({ error: '发布日期和更新日期必须填写有效日期。' }, 400)
@@ -1424,20 +1477,31 @@ async function handleApi(request: Request, env: Env, pathname: string, ctx: Exec
 
     let previousSlug = ''
     let projectId = Number(body.id || 0)
-    if (body.id) {
-      const previous = await env.DB.prepare('SELECT slug FROM projects WHERE id = ?').bind(Number(body.id)).first<{ slug: string }>()
-      previousSlug = previous?.slug || ''
-      await env.DB.prepare(
-        `UPDATE projects SET slug = ?, tag = ?, title = ?, description = ?, markdown = ?,
-          is_published = ?, published_at = ?, updated_at = ? WHERE id = ?`
-      ).bind(slug, tag, title, description, markdown, published, publishedAt, updatedAt, Number(body.id)).run()
-    } else {
-      const result = await env.DB.prepare(
-        `INSERT INTO projects
-          (slug, tag, title, description, markdown, is_published, published_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
-      ).bind(slug, tag, title, description, markdown, published, publishedAt, updatedAt).run()
-      projectId = Number(result.meta.last_row_id)
+    try {
+      if (body.id) {
+        const previous = await env.DB.prepare('SELECT slug FROM projects WHERE id = ?').bind(projectId).first<{ slug: string }>()
+        const result = await env.DB.prepare(
+          `UPDATE projects SET slug = ?, tag = ?, title = ?, description = ?, markdown = ?,
+            is_published = ?, published_at = ?, updated_at = ?, banner_subtitle = COALESCE(?, banner_subtitle),
+            category_id = CASE WHEN ? THEN ? ELSE category_id END WHERE id = ?`
+        ).bind(slug, tag, title, description, markdown, published, publishedAt, updatedAt, bannerSubtitle,
+          categoryId === undefined ? 0 : 1, categoryId ?? null, projectId).run()
+        if (!result.meta.changes) return json({ error: '项目不存在。' }, 404)
+        previousSlug = previous?.slug || ''
+      } else {
+        const result = await env.DB.prepare(
+          `INSERT INTO projects
+            (slug, tag, title, description, markdown, is_published, published_at, updated_at, banner_subtitle, category_id)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        ).bind(slug, tag, title, description, markdown, published, publishedAt, updatedAt,
+          bannerSubtitle ?? '', categoryId ?? null).run()
+        projectId = Number(result.meta.last_row_id)
+      }
+    } catch (error) {
+      if (/FOREIGN KEY constraint failed/.test(`${error} ${error?.cause ?? ''}`)) {
+        return json({ error: '所选分类已不存在，请刷新后重新选择。' }, 400)
+      }
+      throw error
     }
     if (previousSlug && previousSlug !== slug) {
       await env.DB.prepare(

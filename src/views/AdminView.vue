@@ -281,7 +281,7 @@ onMounted(async () => {
     <template v-else-if="status === 'ready'">
       <section class="admin-panel">
         <div class="admin-section-title">
-          <div><h2>首页文案与页面图片</h2><p class="admin-help">设置卡片背景、各页横幅右图，以及首页和页脚文案。</p></div>
+          <div><h2>首页文案与页面图片</h2><p class="admin-help">设置卡片背景、各页横幅副标题和右图，以及首页和页脚文案。</p></div>
           <router-link class="work-btn" to="/admin/home">编辑首页文案与图片</router-link>
         </div>
       </section>
@@ -294,11 +294,14 @@ onMounted(async () => {
       <section id="admin-projects" class="admin-panel">
         <div class="admin-section-title">
           <h2>项目文章</h2>
-          <router-link class="work-btn" to="/admin/projects/new">新建项目</router-link>
+          <div class="admin-header-actions">
+            <router-link class="work-btn" to="/admin/categories">分类管理</router-link>
+            <router-link class="work-btn" to="/admin/projects/new">新建项目</router-link>
+          </div>
         </div>
         <div v-if="projects.length" class="admin-project-list">
           <article v-for="project in projects" :key="project.id">
-            <div><strong>{{ project.name }}</strong><small>{{ project.slug }} · {{ project.published ? '已发布' : '草稿' }} · {{ project.hasCover ? '有封面' : '无封面' }} · {{ project.hasExecutable ? `文件 ${project.executableFileName}` : '无可执行文件' }} · 发布 {{ project.publishedAt }} · 更新 {{ project.updatedAt }}</small></div>
+            <div><strong>{{ project.name }}</strong><small>{{ project.slug }} · {{ project.categoryName || '未分类' }} · {{ project.published ? '已发布' : '草稿' }} · {{ project.hasCover ? '有封面' : '无封面' }} · {{ project.hasExecutable ? `文件 ${project.executableFileName}` : '无可执行文件' }} · 发布 {{ project.publishedAt }} · 更新 {{ project.updatedAt }}</small></div>
             <div class="admin-list-actions">
               <router-link :to="`/admin/projects/${project.id}/edit`">编辑</router-link>
               <button class="danger" type="button" @click="deleteProject(project)">删除</button>

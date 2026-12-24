@@ -4,7 +4,7 @@ import MarkdownIt from 'markdown-it'
 import { useRoute, useRouter } from 'vue-router'
 import { adminApi, requireAdminSession, uploadProjectCover, uploadProjectExecutable } from '../data/adminApi'
 import CustomSelect from '../components/CustomSelect.vue'
-import type { Project } from '../types'
+import type { Project, ProjectCategory } from '../types'
 import { beginPageLoading } from '../data/pageLoading'
 import { ProjectStoreKey } from '../data/projects'
 
@@ -23,12 +23,19 @@ const selectedCoverPreview = ref('')
 const removeCover = ref(false)
 const saving = ref(false)
 const headingLevel = ref('')
+const categories = ref<ProjectCategory[]>([])
+const categoryOptions = computed(() => [
+  { value: 0, label: '未分类' },
+  ...categories.value.map(({ id, name }) => ({ value: id, label: name }))
+])
 const today = new Date().toISOString().slice(0, 10)
 const editor = reactive({
   id: null as number | null,
   slug: '',
   tag: '',
+  categoryId: null as number | null,
   title: '',
+  bannerSubtitle: '',
   description: '',
   markdown: '',
   published: false,
@@ -61,17 +68,23 @@ async function loadEditor() {
   const finishPageLoading = beginPageLoading()
   try {
     if (!(await requireAdminSession(router))) return
+    const [categoryData, projectData] = await Promise.all([
+      adminApi<{ categories: ProjectCategory[] }>('/api/admin/categories'),
+      isEditing.value ? adminApi<{ projects: Project[] }>('/api/admin/projects') : null
+    ])
+    categories.value = categoryData.categories
     if (isEditing.value) {
       const id = Number(route.params.id)
       if (!Number.isInteger(id) || id < 1) throw new Error('项目 ID 无效。')
-      const data = await adminApi<{ projects: Project[] }>('/api/admin/projects')
-      const project = (data.projects || []).find((item) => item.id === id)
+      const project = projectData?.projects.find((item) => item.id === id)
       if (!project) throw new Error('项目不存在或已被删除。')
       Object.assign(editor, {
         id: project.id,
         slug: project.slug,
         tag: project.tag,
+        categoryId: project.categoryId ?? null,
         title: project.name,
+        bannerSubtitle: project.bannerSubtitle ?? '',
         description: project.desc,
         markdown: project.markdown,
         published: project.published,
@@ -297,7 +310,13 @@ onUnmounted(revokeCoverPreview)
       <div class="admin-fields-grid">
         <label>标题<input v-model="editor.title" maxlength="120" required /></label>
         <label>Slug<input v-model="editor.slug" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" placeholder="my-project" required /></label>
-        <label>分类标签<input v-model="editor.tag" maxlength="80" /></label>
+        <label>项目标签<input v-model="editor.tag" maxlength="80" /></label>
+        <label>
+          项目分类
+          <CustomSelect :model-value="editor.categoryId ?? 0" :options="categoryOptions" aria-label="项目分类"
+            @update:model-value="editor.categoryId = Number($event) || null" />
+        </label>
+        <label>横幅副标题<input v-model.trim="editor.bannerSubtitle" maxlength="160" placeholder="留空时使用标签或简介" /></label>
         <label>发布日期<input v-model="editor.publishedAt" type="date" required /></label>
         <label>更新日期<input v-model="editor.updatedAt" type="date" required /></label>
         <label class="admin-published"><input v-model="editor.published" type="checkbox" /> 公开发布</label>

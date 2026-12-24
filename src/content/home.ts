@@ -25,6 +25,8 @@ export type HomePageContent = typeof DEFAULT_HOME_PAGE_CONTENT
 export type FooterContent = typeof DEFAULT_FOOTER_CONTENT
 export type FooterTranslations = Partial<Record<Exclude<Locale, 'zh-CN'>, Partial<FooterContent>>>
 export type HomeContent = typeof DEFAULT_HOME_CONTENT & {
+  projectListSubtitle?: string
+  aboutBannerSubtitle?: string
   footerTranslations?: FooterTranslations
   backgrounds?: SiteBackgrounds
 }
@@ -51,6 +53,11 @@ export const HOME_CONTENT_FIELDS = [
   { key: 'viewAbout', label: '打开关于页按钮', maxLength: 36 }
 ] as const satisfies ReadonlyArray<{ key: keyof HomePageContent; label: string; maxLength: number }>
 
+export const PAGE_BANNER_SUBTITLE_FIELDS = [
+  { key: 'projectListSubtitle', label: '项目列表横幅副标题', maxLength: 160 },
+  { key: 'aboutBannerSubtitle', label: '关于我横幅副标题', maxLength: 160 }
+] as const satisfies ReadonlyArray<{ key: keyof HomeContent; label: string; maxLength: number }>
+
 export const FOOTER_CONTENT_FIELDS = [
   { key: 'footerTitle', label: '页脚标题', maxLength: 60 },
   { key: 'footerCredit', label: '版权上方说明', maxLength: 120 },
@@ -76,6 +83,14 @@ export function validateHomeContent(body: Record<string, unknown> | null | undef
     if (typeof value !== 'string' || !value.trim()) return { error: `${label}不能为空。` }
     if (value.trim().length > maxLength) return { error: `${label}最多 ${maxLength} 个字符。` }
     content[key] = value.trim()
+  }
+  for (const { key, label, maxLength } of PAGE_BANNER_SUBTITLE_FIELDS) {
+    const value = body?.[key]
+    if (value === undefined) continue
+    if (typeof value !== 'string' || value.trim().length > maxLength) {
+      return { error: `${label}最多 ${maxLength} 个字符。` }
+    }
+    if (value.trim()) content[key] = value.trim()
   }
 
   const translations = body?.footerTranslations

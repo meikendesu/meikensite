@@ -1,4 +1,4 @@
-# MEIKEN 1.7.0 · Vue 3 + Vite SSR
+# MEIKEN 1.8.0 · Vue 3 + Vite SSR
 
 Vue 3 + Cloudflare Workers SSR 个人站。项目文章、关于页面内容和管理员认证数据存储在 Cloudflare D1，项目封面与可执行文件存储在私有 Cloudflare R2 存储桶。
 
@@ -74,10 +74,11 @@ npm run dev:worker          # 构建并启动完整 Worker + D1 环境
 | `/contact` | 兼容旧链接，定位到 `/#contact` |
 | `/support` | 与旧书签 `/#support` 一样，定位到 `/about#support` |
 | `/admin` | 私有管理员入口；未授权访问返回 HTTP 404 |
-| `/admin/home` | 编辑首页文案、卡片背景、各页横幅右图和多语言页脚 |
+| `/admin/home` | 编辑首页文案、卡片背景、项目列表与关于我横幅副标题、各页横幅右图和多语言页脚 |
 | `/admin/about` | 简体中文关于页面编辑 |
-| `/admin/projects/new` | 独立的项目与 Markdown 新建页面 |
-| `/admin/projects/:id/edit` | 独立的项目与 Markdown 编辑页面 |
+| `/admin/categories` | 添加、重命名、删除项目分类并查看关联项目数量 |
+| `/admin/projects/new` | 新建项目，设置 Markdown 正文、分类和横幅副标题 |
+| `/admin/projects/:id/edit` | 编辑已有项目，支持设置、更换或取消分类 |
 | `/admin/methods/new` | 独立的联系方式/捐助方式添加页面 |
 | `/admin/methods/:id/edit` | 独立的联系方式/捐助方式编辑页面 |
 
@@ -156,6 +157,8 @@ npm run deploy
 `migrations/0001_admin_projects.sql` 会创建管理员、会话、项目表并迁移原有 Wawawa 项目文章；`migrations/0004_site_methods.sql` 会创建联系方式和捐助方式表；`migrations/0005_about_content_and_project_dates.sql` 会加入关于页面内容以及项目发布日期字段；`migrations/0006_on_demand_translation_cache.sql` 会清理旧的非简体中文关于页副本，并建立按需翻译缓存；`migrations/0007_project_executables.sql` 会为项目加入 R2 可执行文件元数据；`migrations/0008_project_cover_images.sql` 会加入 R2 封面图片元数据。`wrangler.jsonc` 已声明 `AI` 与 `PROJECT_FILES` binding，不需要额外提供模型或 R2 API Key。生产站通过私有入口打开登录页后，首次仍使用 `123456`，登录后必须立刻修改。
 
 `npm run deploy` 会先构建并部署 Worker，再运行 `scripts/prewarm-translations.ts` 请求线上公开接口；AI 调用始终发生在已部署的 Worker 内。Cloudflare Workers Builds 保持 Build command 为 `npm run build`，并将 Deploy command 设置为 `npm run deploy:worker`，避免重复构建，同时让 GitHub 后续每次推送都自动完成部署和预热。自定义域名变化时，可通过 `MEIKEN_SITE_URL=https://你的域名 npm run translations:prewarm` 指定预热地址。
+
+升级到支持项目分类和横幅副标题的版本时，先运行 `npm run db:migrate:remote` 应用迁移 `0009`，再部署 Worker。
 
 英语和日语翻译使用 Cloudflare Workers AI 的免费额度；繁体中文转换不消耗 AI 额度。额度耗尽或模型暂时不可用时，语言切换器会提示自动翻译失败。自动翻译的内容可以回退到简体中文，手动填写的页脚仍使用所选语言。相同源内容、语言和翻译版本会直接复用 D1 缓存。
 

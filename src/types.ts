@@ -6,6 +6,9 @@ export interface Project {
   id: number
   slug: string
   tag: string
+  bannerSubtitle?: string
+  categoryId?: number | null
+  categoryName?: string | null
   name: string
   desc: string
   markdown: string
@@ -22,6 +25,12 @@ export interface Project {
   coverFileName: string | null
   coverSize: number | null
   coverUploadedAt: string | null
+}
+
+export interface ProjectCategory {
+  id: number
+  name: string
+  projectCount: number
 }
 
 export interface ProjectPagination {
