@@ -50,3 +50,11 @@ export async function listPublishedProjectCategories(db: D1Database) {
     ORDER BY c.name, c.id`).all<PublicProjectCategory>()
   return results
 }
+
+export async function hasPublishedProjectTag(db: D1Database, key: string) {
+  if (!key) return false
+  const { results } = await db.prepare(
+    'SELECT DISTINCT tag FROM projects WHERE is_published = 1 AND instr(tag, ?) > 0'
+  ).bind(key).all<{ tag: string }>()
+  return results.some(({ tag }) => projectTags(tag).some(candidate => candidate.key === key))
+}

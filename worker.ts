@@ -6,8 +6,8 @@ import { from as openccFrom, to as openccTo } from 'opencc-js/preset/cn2t'
 import type { AboutContent, Locale, ProjectCategory } from './src/types'
 import { DEFAULT_HOME_CONTENT, FOOTER_CONTENT_FIELDS, PAGE_BANNER_SUBTITLE_FIELDS, resolveFooterContent, validateHomeContent, type HomeContent } from './src/content/home'
 import { readHomeContent, replaceSiteBackground, saveHomeContent } from './src/data/homeContentDb'
-import { listPublishedProjectCategories, listPublishedProjectPage } from './src/data/projectListDb'
-import { MAX_PROJECT_PAGE } from './src/data/projectListQuery'
+import { hasPublishedProjectTag, listPublishedProjectCategories, listPublishedProjectPage } from './src/data/projectListDb'
+import { MAX_PROJECT_PAGE, readProjectListQuery } from './src/data/projectListQuery'
 import { BACKGROUND_IMAGE_TYPES, isBackgroundVersion, isSiteBackgroundSlot, MAX_BACKGROUND_BYTES } from './src/content/siteBackgrounds'
 import { UI_MESSAGES_ZH_CN, type TranslationObject, type TranslationValue } from './src/content/uiMessages'
 import { isLocale, TRANSLATION_VERSION } from './src/content/translationConfig'
@@ -890,6 +890,11 @@ async function handleApi(request: Request, env: Env, pathname: string, ctx: Exec
     })
   }
 
+  if (request.method === 'GET' && pathname === '/api/project-tags/exists') {
+    const { tagKey } = readProjectListQuery(requestUrl.searchParams)
+    return json({ exists: await hasPublishedProjectTag(env.DB, tagKey) })
+  }
+
   if (request.method === 'GET' && pathname === '/api/projects') {
     const pageValue = requestUrl.searchParams.get('page') || '1'
     const localeValue = requestUrl.searchParams.get('locale') || 'zh-CN'
@@ -1659,6 +1664,17 @@ export default {
 
       const isAdminPath = pathname === '/admin' || pathname.startsWith('/admin/')
       if (!isAdminPath && !await hasSiteGate(request, env)) return renderSiteChallenge()
+
+      if (/^\/projects(?:-list)?\/?$/.test(pathname) && url.searchParams.has('tag')) {
+        const { tagKey } = readProjectListQuery(url.searchParams)
+        if (!await hasPublishedProjectTag(env.DB, tagKey)) {
+          url.searchParams.delete('tag')
+          return new Response(null, {
+            status: 302,
+            headers: { location: pathname + url.search, 'cache-control': 'private, no-store' }
+          })
+        }
+      }
 
       const adminStatus = isAdminPath
         ? (await hasAdminPageAccess(request, env) ? undefined : 404)

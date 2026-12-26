@@ -181,6 +181,10 @@ function statement(sql: string) {
       if (sql.includes('FROM project_categories c') && sql.includes('is_published = 1')) {
         return { results: [publishedCategory], success: true }
       }
+      if (sql.includes('SELECT DISTINCT tag FROM projects')) {
+        const results = [projectRow.tag, '其他项目标签'].filter(tag => tag.includes(String(params[0]))).map(tag => ({ tag }))
+        return { results, success: true }
+      }
       if (sql.includes('FROM projects WHERE is_published = 1')) {
         return {
           results: sql.includes('AND category_id = ?') && params[0] !== publishedCategory.id
@@ -483,9 +487,26 @@ assert.match(filteredMarkup, /<option value="7" selected>实用工具<\/option>/
 assert.match(filteredMarkup, /<button[^>]*aria-pressed="true"[^>]*>穿戴设备<\/button>/, 'SSR 应按原始标签键恢复筛选')
 assert.ok(filteredMarkup.includes(`href="/projects/wawawa?${projectFilterQuery.toString().replace(/&/g, '&amp;')}"`), '卡片链接应携带列表条件')
 assert.match(filteredPage, /"projectListCategoryId":7/, '水合状态应携带服务端列表的实际分类')
-const noMatchMarkup = (await (await request('/projects-list?category=7&tag=absent')).text()).split('window.__MEIKEN_STATE__=')[0]
+const staleTagResponse = await request('/projects-list?category=7&tag=absent&source=bookmark')
+assert.equal(staleTagResponse.status, 302, '失效标签的旧链接应临时重定向')
+assert.equal(staleTagResponse.headers.get('location'), '/projects-list?category=7&source=bookmark', '只移除失效的标签参数')
+assert.match(staleTagResponse.headers.get('cache-control') ?? '', /no-store/, '失效标签重定向不应缓存')
+const recoveredMarkup = (await (await request(staleTagResponse.headers.get('location')!)).text()).split('window.__MEIKEN_STATE__=')[0]
+assert.match(recoveredMarkup, /<option value="7" selected>实用工具<\/option>/, '清除失效标签后保留分类选中状态')
+assert.match(recoveredMarkup, /href="\/projects\/wawawa\?category=7"/, '清除失效标签后显示该分类的项目')
+
+const otherCategoryTag = new URLSearchParams({ category: '7', tag: '其他项目标签' })
+const noMatchPage = await request(`/projects-list?${otherCategoryTag}`)
+assert.equal(noMatchPage.status, 200, '其他已发布项目使用的标签仍然有效')
+const noMatchMarkup = (await noMatchPage.text()).split('window.__MEIKEN_STATE__=')[0]
 assert.doesNotMatch(noMatchMarkup, /class="project-card"/, 'SSR 应只渲染满足分类与标签的项目')
-assert.match(noMatchMarkup, /没有符合筛选条件的项目/, '不匹配的标签应保留筛选空状态')
+assert.match(noMatchMarkup, /没有符合筛选条件的项目/, '有效标签在当前分类无匹配项时保留筛选空状态')
+
+for (const [tag, exists] of [['穿戴设备', true], ['穿戴', false], ['absent', false]] as const) {
+  const response = await request(`/api/project-tags/exists?${new URLSearchParams({ tag })}`)
+  assert.equal(response.status, 200)
+  assert.deepEqual(await response.json(), { exists }, '标签校验需要精确匹配已发布项目的原始标签键')
+}
 
 const projectDetailPage = await request('/projects/wawawa')
 const projectDetailBody = await projectDetailPage.text()

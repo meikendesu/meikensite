@@ -3,7 +3,7 @@ import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import SiteBanner from '../components/SiteBanner.vue'
 import { locale, t } from '../i18n'
-import { fetchProjectPage, ProjectStoreKey } from '../data/projects'
+import { fetchProjectPage, fetchPublishedProjectTagExists, ProjectStoreKey } from '../data/projects'
 import { HomeContentKey } from '../data/home'
 import { beginPageLoading } from '../data/pageLoading'
 import { siteBackgroundUrl } from '../content/siteBackgrounds'
@@ -126,6 +126,25 @@ onMounted(() => {
       // 译名暂时不可用时保留上次显示文字，筛选仍使用同一标签键。
     }
   }, { immediate: true })
+
+  watch([() => route.query.tag, hasRequestedPage, currentTags, loading, loadError], async (
+    [tag, hasPage, availableTags, pending, error], _previous, onCleanup
+  ) => {
+    const key = selectedTagKey.value
+    if (tag === undefined || !hasPage || pending || error || availableTags.has(key)) return
+
+    const controller = new AbortController()
+    onCleanup(() => controller.abort())
+    try {
+      // 当前分类或页码没有匹配项时，在已发布项目中确认标签是否仍有效。
+      const exists = key ? await fetchPublishedProjectTagExists(key, controller.signal) : false
+      if (exists === false && !controller.signal.aborted && route.name === 'projects-list' && selectedTagKey.value === key) {
+        await router.replace({ query: { ...route.query, tag: undefined }, hash: route.hash })
+      }
+    } catch {
+      // 校验请求失败时保留筛选，避免误删仍有效的标签。
+    }
+  }, { immediate: true, flush: 'post' })
 })
 onBeforeUnmount(() => { requestVersion += 1 })
 </script>

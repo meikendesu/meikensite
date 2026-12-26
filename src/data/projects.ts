@@ -21,6 +21,14 @@ export interface ProjectStore {
 
 export const ProjectStoreKey: InjectionKey<ProjectStore> = Symbol('project-store')
 
+export async function fetchPublishedProjectTagExists(key: string, signal: AbortSignal) {
+  const params = new URLSearchParams({ tag: key })
+  const response = await fetch(`/api/project-tags/exists?${params}`, { signal })
+  if (!response.ok) throw new Error(t('projects.listLoadFailed'))
+  const data = await response.json() as { exists: boolean }
+  return data.exists
+}
+
 export async function fetchProjectPage(
   page: number, requestedLocale = locale.value, signal?: AbortSignal, cache?: RequestCache, categoryId: number | null = null
 ) {
