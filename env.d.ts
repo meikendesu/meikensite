@@ -9,6 +9,7 @@ declare global {
       projects?: Project[]
       projectPagination?: ProjectPagination
       projectCategories?: PublicProjectCategory[]
+      projectListCategoryId?: number | null
       missingProjectSlug?: string
       siteMethods?: SiteMethod[]
       aboutContent?: AboutContent | null

@@ -31,8 +31,9 @@ export function createAppRouter(history: RouterHistory) {
   const router = createRouter({
     history,
     routes,
-    scrollBehavior(to, _from, savedPosition) {
+    scrollBehavior(to, from, savedPosition) {
       if (savedPosition) return savedPosition
+      if (to.name === 'projects-list' && to.path === from.path && to.hash === from.hash) return false
       if (to.path === '/' && to.hash === '#support') return false // 首页水合后转到关于页。
       // 只定位已知锚点；私有 Admin 入口的 access 片段不是 CSS 选择器。
       const anchors = ['#home', '#about', '#projects', '#contact', '#support', '#admin-about', '#admin-projects', '#admin-contact', '#admin-donation', '#main']

@@ -476,6 +476,17 @@ assert.doesNotMatch(projectsPageBody, /\/api\/projects\/wawawa\/download/, '项�
 assert.match(projectsPageBody, /class="project-card-cover"/, '有封面时项目列表应显示 Banner 缩略图')
 assert.match(projectsPageBody, /\/api\/projects\/wawawa\/cover/, '项目列表封面应使用同源 R2 图片接口')
 
+const projectFilterQuery = new URLSearchParams({ category: '7', tag: '穿戴设备' })
+const filteredPage = await (await request(`/projects-list?${projectFilterQuery}`)).text()
+const filteredMarkup = filteredPage.split('window.__MEIKEN_STATE__=')[0]
+assert.match(filteredMarkup, /<option value="7" selected>实用工具<\/option>/, '刷新筛选 URL 时 SSR 应恢复分类')
+assert.match(filteredMarkup, /<button[^>]*aria-pressed="true"[^>]*>穿戴设备<\/button>/, 'SSR 应按原始标签键恢复筛选')
+assert.ok(filteredMarkup.includes(`href="/projects/wawawa?${projectFilterQuery.toString().replace(/&/g, '&amp;')}"`), '卡片链接应携带列表条件')
+assert.match(filteredPage, /"projectListCategoryId":7/, '水合状态应携带服务端列表的实际分类')
+const noMatchMarkup = (await (await request('/projects-list?category=7&tag=absent')).text()).split('window.__MEIKEN_STATE__=')[0]
+assert.doesNotMatch(noMatchMarkup, /class="project-card"/, 'SSR 应只渲染满足分类与标签的项目')
+assert.match(noMatchMarkup, /没有符合筛选条件的项目/, '不匹配的标签应保留筛选空状态')
+
 const projectDetailPage = await request('/projects/wawawa')
 const projectDetailBody = await projectDetailPage.text()
 assert.equal(projectDetailPage.status, 200, '/projects/wawawa 状态码')
@@ -483,6 +494,11 @@ assert.match(projectDetailBody, /<section class="site-banner banner-hero has-ban
 assert.doesNotMatch(projectDetailBody, /class="banner-square"|class="banner-side-image"/, '项目详情不应显示右侧图片区')
 assert.match(projectDetailBody, /\/api\/projects\/wawawa\/download/, '具有可执行文件的项目详情应显示下载入口')
 assert.match(projectDetailBody, /下载项目文件/, '项目详情下载按钮应有清晰文案')
+
+projectFilterQuery.set('page', '2')
+const detailWithFilters = await (await request(`/projects/wawawa?${projectFilterQuery}`)).text()
+const returnHref = detailWithFilters.match(/<a\b(?=[^>]*class="project-crumb")[^>]*href="([^"]+)"/)?.[1]
+assert.equal(returnHref?.replace(/&amp;/g, '&'), `/projects-list?${projectFilterQuery}`, '从详情返回应恢复分类、标签和页码')
 
 const projectDetailApi = await request('/api/projects/wawawa?locale=zh-CN')
 assert.equal(projectDetailApi.status, 200, '项目详情 API 状态码')

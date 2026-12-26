@@ -9,6 +9,7 @@ declare module '*dist/server/entry-server.js' {
     projects: unknown[]
     projectPagination: unknown
     projectCategories?: unknown
+    projectListCategoryId?: number | null
     missingProjectSlug?: string
     siteMethods: unknown[]
     aboutContent: unknown

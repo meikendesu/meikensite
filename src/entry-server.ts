@@ -3,6 +3,7 @@ import { createApp } from './app'
 import { initLocale, locale } from './i18n'
 import { readHomeContent } from './data/homeContentDb'
 import { listPublishedProjectCategories, listPublishedProjectPage, normalizeProjectRow, type ProjectRow } from './data/projectListDb'
+import { readProjectListQuery } from './data/projectListQuery'
 import type { HomeContentState } from './data/home'
 import type { AboutContent, AboutFact, Project, ProjectPagination, PublicProjectCategory, SiteMethod, SiteMethodCategory } from './types'
 
@@ -24,21 +25,23 @@ interface SiteMethodRow extends Omit<SiteMethod, 'qrEnabled' | 'enabled'> {
 }
 
 // 服务端入口：按请求 URL 渲染对应页面为 HTML 字符串
-async function loadInitialProjects(pathname: string, env?: Env): Promise<{
+async function loadInitialProjects(pathname: string, query: URLSearchParams, env?: Env): Promise<{
   projects: Project[]
   pagination: ProjectPagination
   categories?: PublicProjectCategory[]
+  categoryId?: number | null
   missingProjectSlug?: string
 }> {
   const empty = { projects: [], pagination: { page: 1, pageSize: 10, total: 0, totalPages: 1 } }
   if (!env?.DB) return empty
   if (pathname === '/') return listPublishedProjectPage(env.DB, 1)
   if (pathname === '/projects-list' || pathname === '/projects') {
+    const filters = readProjectListQuery(query)
     const [page, categories] = await Promise.all([
-      listPublishedProjectPage(env.DB, 1),
+      listPublishedProjectPage(env.DB, filters.page, filters.categoryId),
       listPublishedProjectCategories(env.DB)
     ])
-    return { ...page, categories }
+    return { ...page, categories, categoryId: filters.categoryId }
   }
   const projectRoute = pathname.match(/^\/projects\/([^/]+)$/i)
   if (projectRoute) {
@@ -116,23 +119,26 @@ export async function render(url: string, request?: Request, env?: Env) {
   // 服务端只渲染简体中文源内容；访客主动选择语言后再由客户端请求翻译。
   initLocale()
 
-  const pathname = new URL(url, 'https://example.invalid').pathname.replace(/\/$/, '') || '/'
+  const requestUrl = new URL(url, 'https://example.invalid')
+  const pathname = requestUrl.pathname.replace(/\/$/, '') || '/'
   const contentPath = pathname === '/contact' ? '/' : pathname === '/support' ? '/about' : pathname
   const isAdmin = pathname === '/admin' || pathname.startsWith('/admin/')
 
-  const [{ projects, pagination: projectPagination, categories: projectCategories, missingProjectSlug }, siteMethods, aboutContent, homeContent] = await Promise.all([
-    loadInitialProjects(contentPath, env),
+  const [initialProjects, siteMethods, aboutContent, homeContent] = await Promise.all([
+    loadInitialProjects(contentPath, requestUrl.searchParams, env),
     loadInitialSiteMethods(contentPath, env),
     loadInitialAbout(contentPath, env),
     !isAdmin && env?.DB
       ? readHomeContent(env.DB).then((content): HomeContentState => ({ locale: 'zh-CN', content })).catch(() => null)
       : null
   ])
+  const { projects, pagination: projectPagination, categories: projectCategories, categoryId: projectListCategoryId, missingProjectSlug } = initialProjects
   const { app, router } = createApp({
     url,
     initialProjects: projects,
     initialProjectPagination: projectPagination,
     initialProjectCategories: projectCategories,
+    initialProjectListCategoryId: projectListCategoryId,
     initialMissingProjectSlug: missingProjectSlug,
     initialSiteMethods: siteMethods,
     initialAboutContent: aboutContent,
@@ -143,5 +149,5 @@ export async function render(url: string, request?: Request, env?: Env) {
 
   const html = await renderToString(app)
   const status = Number(router.currentRoute.value.meta?.code) || (missingProjectSlug === undefined ? 200 : 404)
-  return { html, locale: locale.value, projects, projectPagination, projectCategories, missingProjectSlug, siteMethods, aboutContent, homeContent, status }
+  return { html, locale: locale.value, projects, projectPagination, projectCategories, projectListCategoryId, missingProjectSlug, siteMethods, aboutContent, homeContent, status }
 }

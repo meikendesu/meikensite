@@ -11,12 +11,13 @@ import { restoreSavedLocale } from './i18n'
 const initialProjects = window.__MEIKEN_STATE__?.projects || []
 const initialProjectPagination = window.__MEIKEN_STATE__?.projectPagination
 const initialProjectCategories = window.__MEIKEN_STATE__?.projectCategories
+const initialProjectListCategoryId = window.__MEIKEN_STATE__?.projectListCategoryId
 const initialMissingProjectSlug = window.__MEIKEN_STATE__?.missingProjectSlug
 const initialSiteMethods = window.__MEIKEN_STATE__?.siteMethods || []
 const initialAboutContent = window.__MEIKEN_STATE__?.aboutContent || null
 const initialHomeContent = window.__MEIKEN_STATE__?.homeContent || null
 const { app, router } = createApp({
-  initialProjects, initialProjectPagination, initialProjectCategories, initialMissingProjectSlug,
+  initialProjects, initialProjectPagination, initialProjectCategories, initialProjectListCategoryId, initialMissingProjectSlug,
   initialSiteMethods, initialAboutContent, initialHomeContent
 })
 

@@ -7,6 +7,7 @@ import LocaleSwitcher from './components/LocaleSwitcher.vue'
 import { locale, t } from './i18n'
 import { finishInitialPageLoading, pageLoading } from './data/pageLoading'
 import { HomeContentKey } from './data/home'
+import { readProjectListQuery, writeProjectListQuery } from './data/projectListQuery'
 import { versionedTranslationUrl } from './content/translationConfig'
 import type { HomeContent } from './content/home'
 import type { Locale } from './types'
@@ -20,6 +21,10 @@ const activePage = computed(() => {
   if (route.path === '/projects-list' || route.path.startsWith('/projects/')) return 'projects'
   if (route.path === '/') return 'home'
 })
+const projectListLocation = computed(() => ({
+  name: 'projects-list',
+  query: activePage.value === 'projects' ? writeProjectListQuery(readProjectListQuery(route.query)) : {}
+}))
 watch(() => typeof route.meta.titleKey === 'string' ? t(route.meta.titleKey) : undefined, title => {
   if (title) document.title = title
 })
@@ -59,7 +64,7 @@ onMounted(() => {
       <nav v-else class="site-nav" :aria-label="t('a11y.navigation')">
         <router-link to="/" :class="{ current: activePage === 'home' }"
           :aria-current="activePage === 'home' ? 'page' : undefined">MEIKEN’s Site</router-link>
-        <router-link to="/projects-list" :class="{ current: activePage === 'projects' }"
+        <router-link :to="projectListLocation" :class="{ current: activePage === 'projects' }"
           :aria-current="activePage === 'projects' ? 'page' : undefined">{{ t('common.projectList') }}</router-link>
         <router-link to="/about" :class="{ current: activePage === 'about' }"
           :aria-current="activePage === 'about' ? 'page' : undefined">{{ t('home.about') }}</router-link>

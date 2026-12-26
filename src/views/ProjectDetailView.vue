@@ -5,12 +5,14 @@ import MarkdownIt from 'markdown-it'
 import SiteBanner from '../components/SiteBanner.vue'
 import { locale, t } from '../i18n'
 import { fetchProjectPage, ProjectStoreKey } from '../data/projects'
+import { readProjectListQuery, writeProjectListQuery } from '../data/projectListQuery'
 import { beginPageLoading } from '../data/pageLoading'
 import type { Project } from '../types'
 
 const route = useRoute()
 const projectStore = inject(ProjectStoreKey)!
 const slug = String(route.params.id || '')
+const listQuery = computed(() => writeProjectListQuery(readProjectListQuery(route.query)))
 const loadError = ref('')
 const project = computed(() => projectStore.getProjectBySlug(slug))
 const hasContent = computed(() => Boolean(project.value?.markdown.trim()))
@@ -111,7 +113,9 @@ function formatFileSize(size: number | null) {
 
 <template>
   <main id="main" tabindex="-1" class="site-wrap public-main">
-    <router-link class="project-crumb" to="/projects-list"><span aria-hidden="true">← </span>{{ t('common.projectList') }}</router-link>
+    <router-link class="project-crumb" :to="{ name: 'projects-list', query: listQuery }">
+      <span aria-hidden="true">← </span>{{ t('common.projectList') }}
+    </router-link>
     <template v-if="project && hasContent">
       <SiteBanner :title="project.name" :subtitle="project.bannerSubtitle || project.tag || project.desc"
         :background="project.coverUrl || (project.slug === 'wawawa' ? '/images/wawawa-watch.webp' : undefined)" />
@@ -132,8 +136,8 @@ function formatFileSize(size: number | null) {
         </aside>
       </div>
       <nav v-if="previous || next" class="project-neighbors" :aria-label="t('projects.pagination')">
-        <router-link v-if="previous" :to="{ name: 'project-detail', params: { id: previous.slug } }">← {{ previous.name }}</router-link>
-        <router-link v-if="next" class="next-project" :to="{ name: 'project-detail', params: { id: next.slug } }">{{ next.name }} →</router-link>
+        <router-link v-if="previous" :to="{ name: 'project-detail', params: { id: previous.slug }, query: listQuery }">← {{ previous.name }}</router-link>
+        <router-link v-if="next" class="next-project" :to="{ name: 'project-detail', params: { id: next.slug }, query: listQuery }">{{ next.name }} →</router-link>
       </nav>
     </template>
     <p v-else-if="loading" class="form-message">{{ t('detail.loading') }}</p>

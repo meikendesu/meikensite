@@ -7,6 +7,7 @@ import type { AboutContent, Locale, ProjectCategory } from './src/types'
 import { DEFAULT_HOME_CONTENT, FOOTER_CONTENT_FIELDS, PAGE_BANNER_SUBTITLE_FIELDS, resolveFooterContent, validateHomeContent, type HomeContent } from './src/content/home'
 import { readHomeContent, replaceSiteBackground, saveHomeContent } from './src/data/homeContentDb'
 import { listPublishedProjectCategories, listPublishedProjectPage } from './src/data/projectListDb'
+import { MAX_PROJECT_PAGE } from './src/data/projectListQuery'
 import { BACKGROUND_IMAGE_TYPES, isBackgroundVersion, isSiteBackgroundSlot, MAX_BACKGROUND_BYTES } from './src/content/siteBackgrounds'
 import { UI_MESSAGES_ZH_CN, type TranslationObject, type TranslationValue } from './src/content/uiMessages'
 import { isLocale, TRANSLATION_VERSION } from './src/content/translationConfig'
@@ -895,7 +896,7 @@ async function handleApi(request: Request, env: Env, pathname: string, ctx: Exec
     const categoryParam = requestUrl.searchParams.get('category')
     const page = Number(pageValue)
     const categoryId = categoryParam === null ? null : Number(categoryParam)
-    if (!Number.isInteger(page) || page < 1 || page > 100000) return json({ error: '页码无效。' }, 400)
+    if (!Number.isInteger(page) || page < 1 || page > MAX_PROJECT_PAGE) return json({ error: '页码无效。' }, 400)
     if (!isLocale(localeValue)) return json({ error: '语言无效。' }, 400)
     if (categoryParam !== null && (!/^\d+$/.test(categoryParam) || !Number.isSafeInteger(categoryId) || categoryId < 1)) {
       return json({ error: '分类 ID 无效。' }, 400)
@@ -1558,6 +1559,7 @@ async function renderPage(renderUrl: string, request: Request, env: Env, origin:
     projects: rendered.projects,
     projectPagination: rendered.projectPagination,
     projectCategories: rendered.projectCategories,
+    projectListCategoryId: rendered.projectListCategoryId,
     missingProjectSlug: rendered.missingProjectSlug,
     siteMethods: rendered.siteMethods,
     aboutContent: rendered.aboutContent,

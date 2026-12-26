@@ -38,15 +38,16 @@ export function createProjectStore(
   initialProjects: Project[] = [],
   initialPagination: ProjectPagination = DEFAULT_PAGINATION,
   initialMissingProjectSlug?: string,
-  initialCategories?: PublicProjectCategory[]
+  initialCategories?: PublicProjectCategory[],
+  initialCategoryId: number | null = null
 ): ProjectStore {
   const projects = ref<Project[]>(initialPagination.total > 0 ? initialProjects : initialProjects.filter(project => !project.markdown))
   const pagination = ref<ProjectPagination>({ ...initialPagination })
   const categories = ref(initialCategories)
-  const listCategoryId = ref<number | null>(null)
-  // 项目详情 SSR 也会注入单篇文章；只有带列表总数时才视为列表已加载。
-  const loaded = ref(initialProjects.length > 0 && initialPagination.total > 0)
-  const loadedListLocale = ref(initialProjects.length ? 'zh-CN' : '')
+  const listCategoryId = ref(initialCategoryId)
+  // 项目详情也会注入单篇文章。带分类选项或列表总数的 SSR 数据才视为列表已加载。
+  const loaded = ref(initialCategories !== undefined || initialPagination.total > 0)
+  const loadedListLocale = ref(loaded.value ? 'zh-CN' : '')
   let listRequestVersion = 0
   let listInvalidated = false
   let missingProjectSlug = initialMissingProjectSlug
