@@ -1,4 +1,4 @@
-# MEIKEN 1.8.0 · Vue 3 + Vite SSR
+# MEIKEN 1.9.0 · Vue 3 + Vite SSR
 
 Vue 3 + Cloudflare Workers SSR 个人站。项目文章、关于页面内容和管理员认证数据存储在 Cloudflare D1，项目封面与可执行文件存储在私有 Cloudflare R2 存储桶。
 
