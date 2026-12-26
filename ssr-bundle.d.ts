@@ -8,6 +8,7 @@ declare module '*dist/server/entry-server.js' {
     locale: string
     projects: unknown[]
     projectPagination: unknown
+    projectCategories?: unknown
     missingProjectSlug?: string
     siteMethods: unknown[]
     aboutContent: unknown

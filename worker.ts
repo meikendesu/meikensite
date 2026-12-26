@@ -6,6 +6,7 @@ import { from as openccFrom, to as openccTo } from 'opencc-js/preset/cn2t'
 import type { AboutContent, Locale, ProjectCategory } from './src/types'
 import { DEFAULT_HOME_CONTENT, FOOTER_CONTENT_FIELDS, PAGE_BANNER_SUBTITLE_FIELDS, resolveFooterContent, validateHomeContent, type HomeContent } from './src/content/home'
 import { readHomeContent, replaceSiteBackground, saveHomeContent } from './src/data/homeContentDb'
+import { listPublishedProjectCategories, listPublishedProjectPage } from './src/data/projectListDb'
 import { BACKGROUND_IMAGE_TYPES, isBackgroundVersion, isSiteBackgroundSlot, MAX_BACKGROUND_BYTES } from './src/content/siteBackgrounds'
 import { UI_MESSAGES_ZH_CN, type TranslationObject, type TranslationValue } from './src/content/uiMessages'
 import { isLocale, TRANSLATION_VERSION } from './src/content/translationConfig'
@@ -312,26 +313,6 @@ async function listAdminProjects(db: D1Database) {
        FROM projects ORDER BY published_at DESC, updated_at DESC, id DESC`
   ).all()
   return result.results.map(row => ({ ...normalizeProject(row), categoryId: row.category_id, categoryName: row.category_name }))
-}
-
-async function listPublishedProjectPage(db: D1Database, page: number) {
-  const pageSize = 10
-  const offset = (page - 1) * pageSize
-  const [result, countRow] = await Promise.all([
-    db.prepare(
-      `SELECT id, slug, tag, title, description, '' AS markdown, is_published,
-        published_at, created_at, updated_at,
-        cover_object_key, cover_file_name, cover_size, cover_uploaded_at
-       FROM projects WHERE is_published = 1
-       ORDER BY published_at DESC, updated_at DESC, id DESC LIMIT ? OFFSET ?`
-    ).bind(pageSize, offset).all(),
-    db.prepare('SELECT COUNT(*) AS count FROM projects WHERE is_published = 1').first<{ count: number }>()
-  ])
-  const total = Number(countRow?.count || 0)
-  return {
-    projects: result.results.map(normalizeProject),
-    pagination: { page, pageSize, total, totalPages: Math.max(1, Math.ceil(total / pageSize)) }
-  }
 }
 
 function normalizeAboutContent(row) {
@@ -643,12 +624,17 @@ async function translateAboutForLocale(db: D1Database, ai: Ai, content: AboutCon
   return { ...content, ...translated, locale: targetLocale }
 }
 
-async function translateProjectListForLocale(db: D1Database, ai: Ai, page: number, result, targetLocale: Locale) {
-  if (targetLocale === 'zh-CN') return result
+async function translateProjectListForLocale(
+  db: D1Database, ai: Ai, result: Awaited<ReturnType<typeof listPublishedProjectPage>>, targetLocale: Locale,
+  categoryId: number | null = null
+) {
+  if (targetLocale === 'zh-CN' || !result.projects.length) return result
   const source = {
     items: result.projects.map((project) => ({ tag: project.tag, name: project.name, desc: project.desc }))
   }
-  const translated = await translatedWithCache(db, ai, 'project-list', `page:${page}`, targetLocale, source, 'a project list')
+  const pageKey = `page:${result.pagination.page}`
+  const sourceKey = categoryId === null ? pageKey : `category:${categoryId}:${pageKey}`
+  const translated = await translatedWithCache(db, ai, 'project-list', sourceKey, targetLocale, source, 'a project list')
   return {
     ...result,
     projects: result.projects.map((project, index) => ({ ...project, ...translated.items[index] }))
@@ -720,7 +706,7 @@ async function prewarmProjectTranslations(db: D1Database, ai: Ai, slug?: string)
     pages.push(await listPublishedProjectPage(db, page))
   }
   for (const result of pages) {
-    await prewarmTargetLocales((locale) => translateProjectListForLocale(db, ai, result.pagination.page, result, locale))
+    await prewarmTargetLocales((locale) => translateProjectListForLocale(db, ai, result, locale))
   }
 
   if (!slug) return
@@ -900,13 +886,22 @@ async function handleApi(request: Request, env: Env, pathname: string, ctx: Exec
   if (request.method === 'GET' && pathname === '/api/projects') {
     const pageValue = requestUrl.searchParams.get('page') || '1'
     const localeValue = requestUrl.searchParams.get('locale') || 'zh-CN'
+    const categoryParam = requestUrl.searchParams.get('category')
     const page = Number(pageValue)
+    const categoryId = categoryParam === null ? null : Number(categoryParam)
     if (!Number.isInteger(page) || page < 1 || page > 100000) return json({ error: '页码无效。' }, 400)
     if (!isLocale(localeValue)) return json({ error: '语言无效。' }, 400)
-    const result = await listPublishedProjectPage(env.DB, page)
+    if (categoryParam !== null && (!/^\d+$/.test(categoryParam) || !Number.isSafeInteger(categoryId) || categoryId < 1)) {
+      return json({ error: '分类 ID 无效。' }, 400)
+    }
+    const [result, categories] = await Promise.all([
+      listPublishedProjectPage(env.DB, page, categoryId),
+      listPublishedProjectCategories(env.DB)
+    ])
     try {
+      const localized = await translateProjectListForLocale(env.DB, env.AI, result, localeValue, categoryId)
       return json(
-        await translateProjectListForLocale(env.DB, env.AI, page, result, localeValue),
+        { ...localized, categories },
         200,
         { 'cache-control': 'public, max-age=60' }
       )
@@ -1556,6 +1551,7 @@ async function renderPage(renderUrl: string, request: Request, env: Env, origin:
   const state = JSON.stringify({
     projects: rendered.projects,
     projectPagination: rendered.projectPagination,
+    projectCategories: rendered.projectCategories,
     missingProjectSlug: rendered.missingProjectSlug,
     siteMethods: rendered.siteMethods,
     aboutContent: rendered.aboutContent,

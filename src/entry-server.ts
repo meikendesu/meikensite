@@ -2,30 +2,9 @@ import { renderToString } from 'vue/server-renderer'
 import { createApp } from './app'
 import { initLocale, locale } from './i18n'
 import { readHomeContent } from './data/homeContentDb'
+import { listPublishedProjectCategories, listPublishedProjectPage, normalizeProjectRow, type ProjectRow } from './data/projectListDb'
 import type { HomeContentState } from './data/home'
-import type { AboutContent, AboutFact, Project, ProjectPagination, SiteMethod, SiteMethodCategory } from './types'
-
-interface ProjectRow {
-  id: number
-  slug: string
-  tag: string
-  bannerSubtitle?: string
-  name: string
-  desc: string
-  markdown: string
-  published: number
-  publishedAt: string
-  createdAt: string
-  updatedAt: string
-  hasExecutable: number
-  executableFileName: string | null
-  executableSize: number | null
-  executableUploadedAt: string | null
-  hasCover: number
-  coverFileName: string | null
-  coverSize: number | null
-  coverUploadedAt: string | null
-}
+import type { AboutContent, AboutFact, Project, ProjectPagination, PublicProjectCategory, SiteMethod, SiteMethodCategory } from './types'
 
 interface AboutContentRow {
   locale: AboutContent['locale']
@@ -44,48 +23,22 @@ interface SiteMethodRow extends Omit<SiteMethod, 'qrEnabled' | 'enabled'> {
   enabled: number
 }
 
-function normalizeProjectRow(project: ProjectRow): Project {
-  const hasCover = Boolean(project.hasCover)
-  return {
-    ...project,
-    published: Boolean(project.published),
-    hasExecutable: Boolean(project.hasExecutable),
-    hasCover,
-    coverUrl: hasCover
-      ? `/api/projects/${encodeURIComponent(project.slug)}/cover?v=${encodeURIComponent(project.coverUploadedAt || '')}`
-      : null
-  }
-}
-
 // 服务端入口：按请求 URL 渲染对应页面为 HTML 字符串
 async function loadInitialProjects(pathname: string, env?: Env): Promise<{
   projects: Project[]
   pagination: ProjectPagination
+  categories?: PublicProjectCategory[]
   missingProjectSlug?: string
 }> {
   const empty = { projects: [], pagination: { page: 1, pageSize: 10, total: 0, totalPages: 1 } }
   if (!env?.DB) return empty
-  if (pathname === '/projects-list' || pathname === '/projects' || pathname === '/') {
-    const [result, countRow] = await Promise.all([
-      env.DB.prepare(
-      `SELECT id, slug, tag, title AS name, description AS desc, '' AS markdown,
-        is_published AS published, published_at AS publishedAt,
-        created_at AS createdAt, updated_at AS updatedAt,
-        0 AS hasExecutable, NULL AS executableFileName,
-        NULL AS executableSize, NULL AS executableUploadedAt,
-        CASE WHEN cover_object_key IS NOT NULL THEN 1 ELSE 0 END AS hasCover,
-        cover_file_name AS coverFileName, cover_size AS coverSize,
-        cover_uploaded_at AS coverUploadedAt
-       FROM projects WHERE is_published = 1
-       ORDER BY published_at DESC, updated_at DESC, id DESC LIMIT 10`
-      ).all<ProjectRow>(),
-      env.DB.prepare('SELECT COUNT(*) AS count FROM projects WHERE is_published = 1').first<{ count: number }>()
+  if (pathname === '/') return listPublishedProjectPage(env.DB, 1)
+  if (pathname === '/projects-list' || pathname === '/projects') {
+    const [page, categories] = await Promise.all([
+      listPublishedProjectPage(env.DB, 1),
+      listPublishedProjectCategories(env.DB)
     ])
-    const total = Number(countRow?.count || 0)
-    return {
-      projects: result.results.map(normalizeProjectRow),
-      pagination: { page: 1, pageSize: 10, total, totalPages: Math.max(1, Math.ceil(total / 10)) }
-    }
+    return { ...page, categories }
   }
   const projectRoute = pathname.match(/^\/projects\/([^/]+)$/i)
   if (projectRoute) {
@@ -167,7 +120,7 @@ export async function render(url: string, request?: Request, env?: Env) {
   const contentPath = pathname === '/contact' ? '/' : pathname === '/support' ? '/about' : pathname
   const isAdmin = pathname === '/admin' || pathname.startsWith('/admin/')
 
-  const [{ projects, pagination: projectPagination, missingProjectSlug }, siteMethods, aboutContent, homeContent] = await Promise.all([
+  const [{ projects, pagination: projectPagination, categories: projectCategories, missingProjectSlug }, siteMethods, aboutContent, homeContent] = await Promise.all([
     loadInitialProjects(contentPath, env),
     loadInitialSiteMethods(contentPath, env),
     loadInitialAbout(contentPath, env),
@@ -179,6 +132,7 @@ export async function render(url: string, request?: Request, env?: Env) {
     url,
     initialProjects: projects,
     initialProjectPagination: projectPagination,
+    initialProjectCategories: projectCategories,
     initialMissingProjectSlug: missingProjectSlug,
     initialSiteMethods: siteMethods,
     initialAboutContent: aboutContent,
@@ -189,5 +143,5 @@ export async function render(url: string, request?: Request, env?: Env) {
 
   const html = await renderToString(app)
   const status = Number(router.currentRoute.value.meta?.code) || (missingProjectSlug === undefined ? 200 : 404)
-  return { html, locale: locale.value, projects, projectPagination, missingProjectSlug, siteMethods, aboutContent, homeContent, status }
+  return { html, locale: locale.value, projects, projectPagination, projectCategories, missingProjectSlug, siteMethods, aboutContent, homeContent, status }
 }

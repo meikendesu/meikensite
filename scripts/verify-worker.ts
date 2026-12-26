@@ -4,9 +4,11 @@ import worker, { verifyTurnstileToken } from '../worker'
 import { prewarmTranslations } from './prewarm-translations'
 import { DEFAULT_HOME_CONTENT, resolveFooterContent, type HomeContent } from '../src/content/home'
 import { siteBackgroundUrl, type SiteBackgroundSlot } from '../src/content/siteBackgrounds'
+import type { Project, ProjectPagination, PublicProjectCategory } from '../src/types'
 
 const origin = 'https://local.test'
 const template = await readFile(new URL('../dist/client/index.html', import.meta.url), 'utf8')
+const publishedCategory = { id: 7, name: '实用工具' }
 
 const projectRow = {
   id: 1,
@@ -134,7 +136,9 @@ function statement(sql: string) {
         if (!sql.includes('AS heroTitleLine1')) return aboutRow
         return { locale: aboutRow.locale, heroTitleLine1: aboutRow.hero_title_line_1, heroTitleLine2: aboutRow.hero_title_line_2, heroCopy: aboutRow.hero_copy, introHeading: aboutRow.intro_heading, introParagraph1: aboutRow.intro_paragraph_1, introParagraph2: aboutRow.intro_paragraph_2, factsJson: aboutRow.facts_json }
       }
-      if (sql.includes('COUNT(*) AS count FROM projects')) return { count: 1 }
+      if (sql.includes('COUNT(*) AS count FROM projects')) {
+        return { count: sql.includes('AND category_id = ?') && params[0] !== publishedCategory.id ? 0 : 1 }
+      }
       if (sql.includes('title AS name') && sql.includes('FROM projects WHERE slug = ?')) {
         if (params[0] === 'database-error') throw new Error('Simulated D1 error')
         return params[0] === projectRow.slug ? projectRowForSsr() : null
@@ -174,9 +178,14 @@ function statement(sql: string) {
       return null
     },
     async all() {
+      if (sql.includes('FROM project_categories c') && sql.includes('is_published = 1')) {
+        return { results: [publishedCategory], success: true }
+      }
       if (sql.includes('FROM projects WHERE is_published = 1')) {
         return {
-          results: [sql.includes('title AS name') ? projectRowForSsr() : selectedProjectRow(sql)],
+          results: sql.includes('AND category_id = ?') && params[0] !== publishedCategory.id
+            ? []
+            : [{ ...projectRowForSsr(), markdown: '', hasExecutable: 0, categoryId: publishedCategory.id, categoryName: publishedCategory.name }],
           success: true
         }
       }
@@ -460,6 +469,8 @@ const projectsPageBody = await projectsPage.text()
 assert.doesNotMatch(projectsPageBody, /class="site-sidebar"/, '独立项目列表不应渲染侧栏或手机导航')
 assert.match(projectsPageBody, /MEIKEN’s Site/, '独立项目列表应提供站名主页入口')
 assert.match(projectsPageBody, /class="project-filters"/, '独立项目列表应提供标签筛选')
+assert.match(projectsPageBody, /<option value="7">实用工具<\/option>/, '公开分类筛选应在 SSR 时可见')
+assert.match(projectsPageBody, /class="project-card-category">实用工具<\//, 'SSR 项目卡片显示分类')
 assert.doesNotMatch(projectsPageBody, /\/api\/projects\/wawawa\/download/, '项目列表不直接显示下载入口')
 assert.match(projectsPageBody, /class="project-card-cover"/, '有封面时项目列表应显示 Banner 缩略图')
 assert.match(projectsPageBody, /\/api\/projects\/wawawa\/cover/, '项目列表封面应使用同源 R2 图片接口')
@@ -657,6 +668,21 @@ assert.equal(aiCalls, aiTranslationCases.length + 1, '捐助方式首次请求�
 
 await request('/api/translations/ui?locale=en')
 assert.equal(aiCalls, aiTranslationCases.length + 1, '相同源内容和语言应命中 D1 翻译缓存')
+
+type ProjectListResponse = { projects: Project[]; pagination: ProjectPagination; categories: PublicProjectCategory[] }
+const filteredProjects = await request('/api/projects?page=1&category=7&locale=en')
+assert.equal(filteredProjects.status, 200)
+const filteredData = await filteredProjects.json() as ProjectListResponse
+assert.deepEqual(filteredData.categories, [publishedCategory], '分类选项沿用后台名称')
+assert.equal(filteredData.pagination.total, 1, '筛选后的分页总数来自匹配分类')
+assert.equal(filteredData.projects[0]?.categoryName, publishedCategory.name, '翻译后卡片保留分类名称')
+assert.equal(filteredData.projects[0]?.name, '[en] 摇晃发声程序')
+assert.ok(translationCache.has('project-list|category:7:page:1|en'), '分类列表与全站列表的翻译缓存分开')
+const unknownCategory = await (await request('/api/projects?category=999&locale=en')).json() as ProjectListResponse
+assert.deepEqual(unknownCategory.projects, [])
+assert.equal(unknownCategory.pagination.total, 0)
+assert.deepEqual(unknownCategory.categories, [publishedCategory], '所选分类没有项目时仍可选择其他分类')
+assert.equal((await request('/api/projects?category=-7')).status, 400, '拒绝无效分类 ID')
 
 assert.equal((await request('/api/admin/home', false)).status, 404, '未登录应无法读取首页编辑接口')
 assert.deepEqual(await (await adminRequest('/api/admin/home')).json(), { content: DEFAULT_HOME_CONTENT }, '新数据库默认编辑值')

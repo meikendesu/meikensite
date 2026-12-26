@@ -15,7 +15,7 @@ const homeContent = inject(HomeContentKey)!
 const route = useRoute()
 const router = useRouter()
 const mounted = ref(false)
-const latest = computed(() => store.pagination.value.page === 1
+const latest = computed(() => store.listCategoryId.value === null && store.pagination.value.page === 1
   ? store.projects.value.find(project => project.published)
   : undefined)
 const latestCover = computed(() => latest.value?.coverUrl || (latest.value?.slug === 'wawawa' ? '/images/wawawa-watch.webp' : null))

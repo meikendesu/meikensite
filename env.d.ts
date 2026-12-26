@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 
-import type { AboutContent, Project, ProjectPagination, SiteMethod } from './src/types'
+import type { AboutContent, Project, ProjectPagination, PublicProjectCategory, SiteMethod } from './src/types'
 import type { HomeContentState } from './src/data/home'
 
 declare global {
@@ -8,6 +8,7 @@ declare global {
     __MEIKEN_STATE__?: {
       projects?: Project[]
       projectPagination?: ProjectPagination
+      projectCategories?: PublicProjectCategory[]
       missingProjectSlug?: string
       siteMethods?: SiteMethod[]
       aboutContent?: AboutContent | null

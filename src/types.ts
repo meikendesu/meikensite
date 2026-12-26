@@ -33,6 +33,8 @@ export interface ProjectCategory {
   projectCount: number
 }
 
+export type PublicProjectCategory = Pick<ProjectCategory, 'id' | 'name'>
+
 export interface ProjectPagination {
   page: number
   pageSize: number

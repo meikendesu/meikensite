@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { inject, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { adminApi, requireAdminSession } from '../data/adminApi'
 import { beginPageLoading } from '../data/pageLoading'
+import { ProjectStoreKey } from '../data/projects'
 import type { ProjectCategory } from '../types'
 
 const router = useRouter()
+const projectStore = inject(ProjectStoreKey)!
 const categories = ref<ProjectCategory[] | null>(null)
 const editingId = ref<number | null>(null)
 const name = ref('')
@@ -47,6 +49,7 @@ async function changeCategory(path: string, options: RequestInit, success: strin
   error.value = ''
   try {
     await adminApi(path, options)
+    projectStore.invalidateProjects()
     message.value = success
     editingId.value = null
     name.value = ''

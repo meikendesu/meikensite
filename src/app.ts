@@ -7,12 +7,13 @@ import { createProjectStore, ProjectStoreKey } from './data/projects'
 import { createSiteMethodStore, SiteMethodStoreKey } from './data/siteMethods'
 import { createAboutStore, AboutStoreKey } from './data/about'
 import { HomeContentKey, type HomeContentCache, type HomeContentState } from './data/home'
-import type { AboutContent, Project, ProjectPagination, SiteMethod } from './types'
+import type { AboutContent, Project, ProjectPagination, PublicProjectCategory, SiteMethod } from './types'
 
 interface CreateAppOptions {
   url?: string
   initialProjects?: Project[]
   initialProjectPagination?: ProjectPagination
+  initialProjectCategories?: PublicProjectCategory[]
   initialMissingProjectSlug?: string
   initialSiteMethods?: SiteMethod[]
   initialAboutContent?: AboutContent | null
@@ -25,6 +26,7 @@ export function createApp({
   url,
   initialProjects = [],
   initialProjectPagination,
+  initialProjectCategories,
   initialMissingProjectSlug,
   initialSiteMethods = [],
   initialAboutContent = null,
@@ -32,7 +34,7 @@ export function createApp({
 }: CreateAppOptions = {}) {
   const app = createSSRApp(App)
   app.component('PageHeader', PageHeader)
-  app.provide(ProjectStoreKey, createProjectStore(initialProjects, initialProjectPagination, initialMissingProjectSlug))
+  app.provide(ProjectStoreKey, createProjectStore(initialProjects, initialProjectPagination, initialMissingProjectSlug, initialProjectCategories))
   app.provide(SiteMethodStoreKey, createSiteMethodStore(initialSiteMethods))
   app.provide(AboutStoreKey, createAboutStore(initialAboutContent))
   app.provide(HomeContentKey, ref<HomeContentCache>(

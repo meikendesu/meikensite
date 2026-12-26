@@ -57,8 +57,11 @@ export const UI_MESSAGES_ZH_CN: TranslationObject = {
   },
   projects: {
     allTags: '全部',
+    allCategories: '全部分类',
+    categoryFilterLabel: '按分类筛选',
     filterLabel: '按标签筛选',
     pageFilterLabel: '筛选当前页的项目',
+    noMatchingProjects: '没有符合筛选条件的项目。',
     title1: '我正在开发/参与',
     title2: '的项目。',
     pagination: '项目分页',
