@@ -629,15 +629,21 @@ async function translateProjectListForLocale(
   categoryId: number | null = null
 ) {
   if (targetLocale === 'zh-CN' || !result.projects.length) return result
+  const tagKeys = [...new Set(result.projects.flatMap(project => project.tags.map(tag => tag.key)))]
   const source = {
-    items: result.projects.map((project) => ({ tag: project.tag, name: project.name, desc: project.desc }))
+    items: result.projects.map(project => ({ name: project.name, desc: project.desc })),
+    tagLabels: Object.fromEntries(tagKeys.map((key, index) => [`tag${index}`, key]))
   }
   const pageKey = `page:${result.pagination.page}`
   const sourceKey = categoryId === null ? pageKey : `category:${categoryId}:${pageKey}`
   const translated = await translatedWithCache(db, ai, 'project-list', sourceKey, targetLocale, source, 'a project list')
+  const labels = new Map(tagKeys.map((key, index) => [key, translated.tagLabels[`tag${index}`].trim() || key]))
   return {
     ...result,
-    projects: result.projects.map((project, index) => ({ ...project, ...translated.items[index] }))
+    projects: result.projects.map((project, index) => {
+      const tags = project.tags.map(({ key }) => ({ key, label: labels.get(key) ?? key }))
+      return { ...project, ...translated.items[index], tag: tags.map(tag => tag.label).join(' / '), tags }
+    })
   }
 }
 

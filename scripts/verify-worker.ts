@@ -13,7 +13,7 @@ const publishedCategory = { id: 7, name: '实用工具' }
 const projectRow = {
   id: 1,
   slug: 'wawawa',
-  tag: '安卓应用',
+  tag: '安卓应用 / 穿戴设备',
   banner_subtitle: '摇晃一下，听听声音。',
   title: '摇晃发声程序',
   description: '检测摇晃动作并播放音效。',
@@ -320,6 +320,7 @@ const mockProjectFiles = {
 let aiCalls = 0
 const aiModels: string[] = []
 function translatedClone(value: unknown, locale: string): unknown {
+  if (value === '穿戴设备') return locale === 'ja' ? 'ウェアラブル / 周辺機器' : 'Wearables, accessories'
   if (typeof value === 'string') return `[${locale}] ${value}`
   if (Array.isArray(value)) return value.map((item) => translatedClone(item, locale))
   if (value && typeof value === 'object') {
@@ -677,6 +678,20 @@ assert.deepEqual(filteredData.categories, [publishedCategory], '分类选项沿�
 assert.equal(filteredData.pagination.total, 1, '筛选后的分页总数来自匹配分类')
 assert.equal(filteredData.projects[0]?.categoryName, publishedCategory.name, '翻译后卡片保留分类名称')
 assert.equal(filteredData.projects[0]?.name, '[en] 摇晃发声程序')
+assert.deepEqual(filteredData.projects[0]?.tags, [
+  { key: '安卓应用', label: '[en] 安卓应用' },
+  { key: '穿戴设备', label: 'Wearables, accessories' }
+], '按分类加载英语标签时应保留原始键，并将译文标点保留在同一个标签中')
+const japaneseFiltered = await (await request('/api/projects?page=1&category=7&locale=ja')).json() as ProjectListResponse
+assert.deepEqual(japaneseFiltered.projects[0]?.tags, [
+  { key: '安卓应用', label: '[ja] 安卓应用' },
+  { key: '穿戴设备', label: 'ウェアラブル / 周辺機器' }
+], '切换日语后标签键应与英语保持一致')
+const sourceFiltered = await (await request('/api/projects?page=1&category=7&locale=zh-CN')).json() as ProjectListResponse
+assert.deepEqual(sourceFiltered.projects[0]?.tags, [
+  { key: '安卓应用', label: '安卓应用' },
+  { key: '穿戴设备', label: '穿戴设备' }
+], '简体标签应与译文共享相同的筛选键')
 assert.ok(translationCache.has('project-list|category:7:page:1|en'), '分类列表与全站列表的翻译缓存分开')
 const unknownCategory = await (await request('/api/projects?category=999&locale=en')).json() as ProjectListResponse
 assert.deepEqual(unknownCategory.projects, [])

@@ -1,4 +1,5 @@
 import type { Project, PublicProjectCategory } from '../types'
+import { projectTags } from '../content/projectTags'
 
 export interface ProjectRow extends Omit<Project, 'published' | 'hasExecutable' | 'hasCover' | 'coverUrl'> {
   published: number
@@ -38,7 +39,7 @@ export async function listPublishedProjectPage(db: D1Database, page: number, cat
   ])
   const total = Number(countRow?.count || 0)
   return {
-    projects: result.results.map(normalizeProjectRow),
+    projects: result.results.map(row => ({ ...normalizeProjectRow(row), tags: projectTags(row.tag) })),
     pagination: { page, pageSize, total, totalPages: Math.max(1, Math.ceil(total / pageSize)) }
   }
 }

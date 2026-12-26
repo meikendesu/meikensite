@@ -25,6 +25,8 @@ export async function fetchProjectPage(
   page: number, requestedLocale = locale.value, signal?: AbortSignal, cache?: RequestCache, categoryId: number | null = null
 ) {
   const params = new URLSearchParams({ page: String(page), locale: requestedLocale })
+  // 发布时避开缺少稳定标签键的旧列表缓存。
+  params.set('tagKeys', '1')
   if (categoryId !== null) params.set('category', String(categoryId))
   const response = await fetch(versionedTranslationUrl(`/api/projects?${params}`), { signal, cache })
   if (!response.ok) throw new Error(t('projects.listLoadFailed'))

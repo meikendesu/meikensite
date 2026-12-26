@@ -2,10 +2,16 @@ export type Locale = 'zh-CN' | 'zh-TW' | 'en' | 'ja'
 export type SiteMethodCategory = 'contact' | 'donation'
 export type SiteMethodAction = 'email' | 'link' | 'copy' | 'crypto'
 
+export interface ProjectTag {
+  key: string
+  label: string
+}
+
 export interface Project {
   id: number
   slug: string
   tag: string
+  tags?: ProjectTag[]
   bannerSubtitle?: string
   categoryId?: number | null
   categoryName?: string | null
