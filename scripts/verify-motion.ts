@@ -43,14 +43,22 @@ class TestObserver {
   unobserve() {}
   disconnect() { disconnected++ }
 }
+type TestEntry = { target: TestElement; isIntersecting: boolean }
+let notifyIntersections: (entries: TestEntry[]) => void
+class TestIntersectionObserver extends TestObserver {
+  constructor(callback: typeof notifyIntersections) {
+    super()
+    notifyIntersections = callback
+  }
+}
 const testDocument = new EventTarget() as EventTarget & { activeElement: null; hidden: boolean }
 testDocument.activeElement = null
 testDocument.hidden = false
 Object.assign(globalThis, {
   Element: TestElement, HTMLElement: TestElement, document: testDocument,
-  IntersectionObserver: TestObserver, MutationObserver: TestObserver,
+  IntersectionObserver: TestIntersectionObserver, MutationObserver: TestObserver,
   cancelAnimationFrame() {},
-  window: { matchMedia: () => preference, IntersectionObserver: TestObserver }
+  window: { matchMedia: () => preference, IntersectionObserver: TestIntersectionObserver }
 })
 const root = new TestElement()
 const section = new TestElement()
@@ -74,6 +82,27 @@ cleanup = installSiteMotion(root as unknown as HTMLElement)
 cleanup()
 assert.equal(section.attributes.has('data-motion-pending'), false, '卸载不能遗留透明内容')
 console.log('Motion: reduced-motion preference, live changes and cleanup checks passed.')
+
+// 首屏不得先隐藏再淡入。只有初始在视口外、随后进入的卡片需要一次动画。
+const belowFold = new TestElement()
+let entrances = 0
+let cancellations = 0
+const cardAnimation = Object.assign(new EventTarget(), { cancel: () => { cancellations++ } })
+Object.assign(belowFold, { animate() { entrances++; return cardAnimation } })
+root.children.push(belowFold)
+cleanup = installSiteMotion(root as unknown as HTMLElement)
+notifyIntersections!([{ target: section, isIntersecting: true }, { target: belowFold, isIntersecting: false }])
+assert.equal(section.attributes.has('data-motion-pending'), false, '首屏可见卡片不等待动画')
+assert.equal(entrances, 0)
+notifyIntersections!([{ target: belowFold, isIntersecting: true }])
+notifyIntersections!([{ target: belowFold, isIntersecting: true }])
+assert.equal(entrances, 1, '进入视口的卡片只播放一次')
+preference.matches = true
+preference.dispatchEvent(new Event('change'))
+assert.equal(cancellations, 1, '滚动动画过程中切换偏好应立即停止')
+cleanup()
+preference.matches = false
+console.log('Motion: no first-screen fade, single scroll entrance and live cancellation checks passed.')
 
 let pageDone = 0
 let pageCancelled = 0

@@ -9,6 +9,7 @@ import { finishInitialPageLoading, pageLoading } from './data/pageLoading'
 import { HomeContentKey } from './data/home'
 import { readProjectListQuery, writeProjectListQuery } from './data/projectListQuery'
 import { versionedTranslationUrl } from './content/translationConfig'
+import { enterPage, installSiteMotion } from './motion/siteMotion'
 import type { HomeContent } from './content/home'
 import type { Locale } from './types'
 
@@ -49,6 +50,10 @@ function loadPublicCopy() {
 watch([isAdmin, locale], loadPublicCopy)
 onMounted(() => {
   loadPublicCopy()
+  watch(isAdmin, (admin, _, onCleanup) => {
+    const root = document.getElementById('app')
+    if (!admin && root) onCleanup(installSiteMotion(root))
+  }, { immediate: true, flush: 'post' })
   window.requestAnimationFrame(() => {
     finishInitialPageLoading()
     ready.value = true
@@ -73,12 +78,15 @@ onMounted(() => {
     </div>
   </header>
   <router-view v-slot="{ Component }">
-    <component :is="Component" :key="route.path" />
+    <component v-if="isAdmin" :is="Component" :key="route.path" />
+    <Transition v-else :css="false" @enter="enterPage">
+      <component :is="Component" :key="route.path" />
+    </Transition>
   </router-view>
   <SiteFooter v-if="!isAdmin" />
   <transition name="loader-fade">
     <div v-if="ready && pageLoading" class="page-loading" role="status" aria-live="polite" :aria-label="t('a11y.pageLoading')">
-      <span class="page-loading-ring" aria-hidden="true"></span>
+      <span class="page-loading-bar" aria-hidden="true"></span>
     </div>
   </transition>
 </template>

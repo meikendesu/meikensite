@@ -132,7 +132,9 @@ function formatFileSize(size: number | null) {
           </dl>
           <a v-if="project.hasExecutable" class="outline-button"
             :href="`/api/projects/${encodeURIComponent(project.slug)}/download`"
-            :download="project.executableFileName || undefined">{{ t('common.downloadProject') }}</a>
+            :download="project.executableFileName || undefined">
+            <i class="fa-solid fa-arrow-down" aria-hidden="true"></i>{{ t('common.downloadProject') }}
+          </a>
         </aside>
       </div>
       <nav v-if="previous || next" class="project-neighbors" :aria-label="t('projects.pagination')">

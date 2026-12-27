@@ -1,11 +1,7 @@
 import { advanceSpring, type SpringState } from './spring'
 
 const entranceSelector = [
-  '.hero-copy-block > h1', '.hero-copy-block > p', '.hero-actions', '.hero-art',
-  '.home-section > h2', '.section-heading', '.about-intro', '.facts-list > div',
-  '.featured-project', '.more-projects', '.contact-row', '.payment-card',
-  '.page-hero', '.work-card', '.detail-download',
-  '.admin-header', '.admin-panel', '.auth-panel', '.site-footer'
+  '.home-tile', '.project-card', '.content-side', '.contact-row', '.payment-card', '.site-footer'
 ].join(',')
 
 /** 渐进增强：服务端内容始终可见，只有客户端准备好后才启用入场效果。 */
@@ -13,6 +9,7 @@ export function installSiteMotion(root: HTMLElement) {
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
   const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)')
   const seen = new WeakSet<Element>()
+  const offscreen = new WeakSet<Element>()
   const pending = new Set<HTMLElement>()
   const animations = new Set<Animation>()
   let observer: IntersectionObserver | undefined
@@ -31,15 +28,19 @@ export function installSiteMotion(root: HTMLElement) {
     observer?.unobserve(element)
     element.removeAttribute('data-motion-pending')
     if (immediate || reduced.matches) return
-    const index = Array.from(element.parentElement?.children || []).indexOf(element)
     animate(element, [
-      { opacity: 0, transform: 'translateY(22px) scale(.985)' },
-      { opacity: 1, transform: 'translateY(0) scale(1)' }
-    ], { duration: 620, delay: Math.min(Math.max(index, 0), 4) * 55, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'both' })
+      { opacity: .55, transform: 'translateY(14px)' },
+      { opacity: 1, transform: 'translateY(0)' }
+    ], { duration: 420, easing: 'cubic-bezier(.22,1,.36,1)' })
   }
   if ('IntersectionObserver' in window && typeof Element.prototype.animate === 'function') {
     observer = new IntersectionObserver(entries => {
-      for (const entry of entries) if (entry.isIntersecting) reveal(entry.target as HTMLElement)
+      // 首次观察就可见的卡片保持 SSR 的显示状态，首屏不等待动画。
+      for (const { target, isIntersecting } of entries) {
+        if (!(target instanceof HTMLElement) || !pending.has(target)) continue
+        if (!isIntersecting) offscreen.add(target)
+        else reveal(target, !offscreen.has(target))
+      }
     }, { threshold: 0 })
   }
   function scan(container: Element) {
@@ -58,14 +59,12 @@ export function installSiteMotion(root: HTMLElement) {
     for (const record of records) for (const added of record.addedNodes) {
       if (added instanceof Element) scan(added)
     }
-    for (const element of pending) if (!element.isConnected) {
-      observer?.unobserve(element)
-      pending.delete(element)
-    }
+    for (const element of pending) if (!element.isConnected) reveal(element, true)
+    if (image && !image.isConnected) resetHero()
   })
   mutations.observe(root, { childList: true, subtree: true })
 
-  // 键盘定位不等待视觉入场，焦点不能落在暂时透明的内容里。
+  // 键盘定位不等待视觉入场。
   function onFocus(event: FocusEvent) {
     if (!(event.target instanceof Element)) return
     const element = event.target.closest<HTMLElement>('[data-motion-pending]')
@@ -102,7 +101,7 @@ export function installSiteMotion(root: HTMLElement) {
     previousTime = time
     x = advanceSpring(x, targetX, dt)
     y = advanceSpring(y, targetY, dt)
-    image.style.transform = `perspective(900px) rotateX(${-y.position * 3}deg) rotateY(${x.position * 4}deg) translate3d(${x.position * 7}px,${y.position * 7}px,0)`
+    image.style.transform = `translate3d(${x.position * -7}px,${y.position * -5}px,0)`
     if (Math.abs(x.position - targetX) + Math.abs(y.position - targetY) + Math.abs(x.velocity) + Math.abs(y.velocity) > .003) {
       frame = requestAnimationFrame(tick)
     } else {
@@ -116,12 +115,12 @@ export function installSiteMotion(root: HTMLElement) {
   }
   function onPointerMove(event: PointerEvent) {
     if (reduced.matches || !finePointer.matches || event.pointerType !== 'mouse' || !(event.target instanceof Element)) return
-    const hero = event.target.closest<HTMLElement>('.home-hero')
+    const hero = event.target.closest<HTMLElement>('.banner-hero')
     if (!hero) {
       if (image && (targetX || targetY)) { targetX = targetY = 0; startHero() }
       return
     }
-    image = hero.querySelector('.hero-art img')
+    image = hero.querySelector('.banner-art')
     if (!image) return
     const bounds = hero.getBoundingClientRect()
     targetX = Math.max(-1, Math.min(1, (event.clientX - bounds.left) / bounds.width * 2 - 1))
@@ -167,7 +166,7 @@ export function installSiteMotion(root: HTMLElement) {
 export function enterPage(element: Element, done: () => void) {
   const preference = window.matchMedia('(prefers-reduced-motion: reduce)')
   if (preference.matches || !element.animate) { done(); return }
-  const animation = element.animate([{ opacity: .45 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' })
+  const animation = element.animate([{ opacity: .6 }, { opacity: 1 }], { duration: 200, easing: 'ease-out' })
   function finish() {
     animation.onfinish = animation.oncancel = null
     preference.removeEventListener('change', finish)

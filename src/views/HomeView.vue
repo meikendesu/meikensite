@@ -71,8 +71,12 @@ watch(locale, loadProjects)
         <h2 id="latest-title">{{ homeText('latestProject') }}</h2>
         <p class="banner-subtitle">{{ latest?.name || homeText('noProjects') }}</p>
         <div class="banner-actions">
-          <router-link v-if="latest" class="banner-button" :to="{ name: 'project-detail', params: { id: latest.slug } }">{{ homeText('viewLatest') }}</router-link>
-          <router-link class="banner-button" to="/projects-list">{{ homeText('browseProjects') }}</router-link>
+          <router-link v-if="latest" class="banner-button" :to="{ name: 'project-detail', params: { id: latest.slug } }">
+            {{ homeText('viewLatest') }}<i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+          </router-link>
+          <router-link class="banner-button" to="/projects-list">
+            <i class="fa-solid fa-grip" aria-hidden="true"></i>{{ homeText('browseProjects') }}
+          </router-link>
         </div>
         <p v-if="error" class="banner-error" role="alert">{{ error }} <button type="button" @click="loadProjects">{{ t('common.retry') }}</button></p>
       </section>
@@ -81,7 +85,9 @@ watch(locale, loadProjects)
         <h2 id="about-tile-title">{{ homeText('aboutTileTitle') }}</h2>
         <p class="banner-subtitle">{{ homeText('aboutTileSubtitle') }}</p>
         <div class="banner-actions">
-          <router-link class="banner-button" to="/about">{{ homeText('viewAbout') }}</router-link>
+          <router-link class="banner-button" to="/about">
+            {{ homeText('viewAbout') }}<i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+          </router-link>
         </div>
       </section>
     </div>

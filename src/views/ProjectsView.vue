@@ -157,7 +157,7 @@ onBeforeUnmount(() => { requestVersion += 1 })
     <div id="project-filters" class="project-filter-bar">
       <label v-if="categories?.length || selectedCategory !== null" class="project-category-filter">
         <span>{{ t('projects.categoryFilterLabel') }}</span>
-        <select v-model="selectedCategory" :disabled="loading">
+        <select v-model="selectedCategory" :class="{ selected: selectedCategory !== null }" :disabled="loading">
           <option :value="null">{{ t('projects.allCategories') }}</option>
           <option v-for="category in categories" :key="category.id" :value="category.id">{{ category.name }}</option>
         </select>
@@ -168,7 +168,7 @@ onBeforeUnmount(() => { requestVersion += 1 })
           @click="updateFilters({ tagKey: tag.key })">{{ tag.label }}</button>
       </div>
     </div>
-    <section class="project-grid" :aria-label="t('common.projectList')">
+    <TransitionGroup tag="section" name="cards" class="project-grid" :aria-label="t('common.projectList')">
       <router-link v-for="card in visibleCards" :key="card.project.id" class="project-card"
         :to="{ name: 'project-detail', params: { id: card.project.slug }, query: filterQuery }">
         <div class="card-cover" :style="{ '--card-hue': card.hue }">
@@ -177,7 +177,7 @@ onBeforeUnmount(() => { requestVersion += 1 })
           <span aria-hidden="true">{{ card.number }}</span>
         </div>
         <div class="project-card-copy">
-          <h2>{{ card.project.name }}</h2>
+          <h2>{{ card.project.name }}<i class="fa-solid fa-arrow-right" aria-hidden="true"></i></h2>
           <p>{{ card.project.desc }}</p>
           <div class="card-meta">
             <div class="card-labels">
@@ -188,7 +188,7 @@ onBeforeUnmount(() => { requestVersion += 1 })
           </div>
         </div>
       </router-link>
-    </section>
+    </TransitionGroup>
     <p v-if="hasRequestedPage && !visibleCards.length && !loadError && !loading" class="form-message">
       {{ t(selectedCategory !== null || selectedTagKey ? 'projects.noMatchingProjects' : 'home.noProjects') }}
     </p>

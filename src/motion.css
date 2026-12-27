@@ -1,34 +1,15 @@
-/* 所有位移动画只影响合成层，内容尺寸和滚动锚点保持稳定。 */
-[data-motion-pending] { opacity: 0; }
-.sidebar-links { position: relative; isolation: isolate; }
-.sidebar-links a { position: relative; z-index: 1; }
-.nav-indicator {
-  position: absolute; top: 0; left: 0; pointer-events: none;
-  border-radius: 13px; background: linear-gradient(120deg, #cce3ff, #e2efff);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.75), 0 3px 12px rgba(0,122,255,.06);
-  transition: transform .42s cubic-bezier(.22,1,.36,1), width .32s ease, height .32s ease, opacity .2s ease;
-}
-.sidebar-links.has-indicator a.active { background: transparent; }
-.sidebar-links a i { transition: transform .3s cubic-bezier(.22,1,.36,1), color .2s; }
-.sidebar-links a.active i { transform: scale(1.12); }
-.sidebar-brand .brand-mark { transition: transform .45s cubic-bezier(.22,1,.36,1); }
-.hero-art img { transform-origin: 50% 50%; }
-
-:where(button, .primary-button, .secondary-button, .work-btn, .detail-back-float, .error-home) {
-  transition: transform .22s cubic-bezier(.22,1,.36,1), background .2s, box-shadow .25s, color .2s;
+/* 交互状态在关闭动画时仍通过颜色、描边和下划线区分。 */
+:where(button, .banner-button, .outline-button, .work-btn, .error-home, .social-links a) {
   touch-action: manipulation;
+  transition: transform .22s ease-out, background-color .2s, border-color .2s, color .2s;
 }
-:where(button, .primary-button, .secondary-button, .work-btn, .detail-back-float, .error-home):active {
-  transform: scale(.96); transition-duration: .08s;
+.site-nav > a, .project-card h2, .project-crumb, .project-neighbors a { transition: color .2s; }
+.site-nav > a::after, .banner-button i, .project-card h2 i,
+.outline-button i, .project-crumb span, .payment-actions i, .contact-row .row-icon {
+  transition: transform .32s cubic-bezier(.22,1,.36,1);
 }
-:where(.hero-actions, .text-action, .more-projects, .page-actions, .admin-header-actions) i {
-  transition: transform .28s cubic-bezier(.22,1,.36,1);
-}
-.featured-project, .work-card, .contact-row {
-  transition: transform .32s cubic-bezier(.22,1,.36,1), box-shadow .32s, background .24s;
-}
-.featured-project > img, .project-card-cover { transition: transform .65s cubic-bezier(.22,1,.36,1); }
-.contact-row .row-icon { transition: transform .32s cubic-bezier(.22,1,.36,1); }
+.home-tile::after, .project-card-cover { transition: transform .6s cubic-bezier(.22,1,.36,1); }
+.project-card, .payment-card { transition: translate .28s ease-out, border-color .2s, box-shadow .28s; }
 .locale-switcher-trigger .fa-chevron-down { transition: transform .25s; }
 .locale-switcher.open .locale-switcher-trigger .fa-chevron-down { transform: rotate(180deg); }
 .dropdown-pop-enter-active, .dropdown-pop-leave-active { transition: opacity .2s ease, transform .25s cubic-bezier(.22,1,.36,1); transform-origin: top right; }
@@ -36,27 +17,40 @@
 .support-note { opacity: 0; transition: opacity .25s, transform .3s cubic-bezier(.22,1,.36,1), visibility .25s; transform: translate(-50%, 12px); }
 .support-note.show { opacity: 1; transform: translate(-50%, 0); }
 
-/* 原生 dialog 保留焦点管理和 Esc 关闭，弹出时始终围绕屏幕正中缩放。 */
+/* 原生 dialog 保留焦点管理和 Esc 关闭。 */
 .qr-modal[open] { animation: modal-arrive .32s cubic-bezier(.22,1,.36,1); }
 .qr-modal[open]::backdrop { animation: backdrop-arrive .25s ease-out; }
-@keyframes modal-arrive { from { opacity: 0; transform: translateY(10px) scale(.94); } to { opacity: 1; transform: translateY(0) scale(1); } }
-@keyframes backdrop-arrive { from { opacity: 0; } to { opacity: 1; } }
+@keyframes modal-arrive { from { opacity: 0; transform: translateY(10px) scale(.94); } }
+@keyframes backdrop-arrive { from { opacity: 0; } }
 
-@media (hover: hover) and (pointer: fine) {
-  .sidebar-brand:hover .brand-mark { transform: rotate(-8deg) scale(1.08); }
-  .sidebar-links a:hover i { transform: translateY(-2px) scale(1.1); }
-  :where(.primary-button, .secondary-button, .work-btn, .admin-primary, .error-home):active { transform: scale(.96); }
-  :where(.hero-actions a, .more-projects a, .text-action):hover i { transform: translateX(4px); }
-  .featured-project:hover, .work-card:hover { transform: translateY(-5px); box-shadow: 0 16px 38px rgba(40,70,110,.12); }
-  .featured-project:hover > img, .work-card:hover .project-card-cover { transform: scale(1.025); }
-  .contact-row:hover { transform: translateX(4px); }
-  .contact-row:hover .row-icon { transform: rotate(-6deg) scale(1.08); }
+@media (prefers-reduced-motion: no-preference) {
+  .banner-hero .banner-subtitle::before { animation: accent-arrive .52s ease-out; }
+  @keyframes accent-arrive { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+
+  /* 筛选只移动保留的卡片，新出现的卡片短暂淡入。 */
+  .cards-move, .cards-enter-active { transition: transform .28s cubic-bezier(.22,1,.36,1), opacity .2s; }
+  .cards-enter-from { opacity: .3; transform: translateY(8px); }
+  :where(button, .banner-button, .outline-button, .work-btn, .error-home, .social-links a):active {
+    transform: scale(.96);
+    transition-duration: .08s;
+  }
+  .project-card:active { translate: 0 1px; }
+  .banner-button:focus-visible .fa-arrow-right, .project-card:focus-visible h2 i { transform: translateX(4px); }
+  .outline-button:focus-visible i { transform: translateY(3px); }
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  /* 为指针带动的背景留出少量裁切空间，标题和按钮保持固定。 */
+  .banner-art { inset: -8px; }
+  .site-nav > a:hover::after { transform: scaleX(1); }
+  .home-tile:hover::after, .project-card:hover .project-card-cover { transform: scale(1.04); }
+  .project-card:hover:not(:active) { translate: 0 -4px; }
+  .banner-button:hover .fa-arrow-right, .project-card:hover h2 i { transform: translateX(4px); }
+  .project-crumb:hover span { transform: translateX(-4px); }
+  .outline-button:hover i { transform: translateY(3px); }
+  .social-links > :hover:not(:active), .banner-button:hover:not(:active) { transform: translateY(-2px); }
+  .payment-actions button:hover i, .contact-row:hover .row-icon { transform: scale(1.12); }
 }
 @media (prefers-reduced-motion: reduce) {
-  [data-motion-pending] { opacity: 1; }
-  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
-  .hero-art img, .featured-project:hover, .work-card:hover, .contact-row:hover,
-  .featured-project:hover > img, .work-card:hover .project-card-cover,
-  .sidebar-brand:hover .brand-mark, .sidebar-links a i, .contact-row .row-icon,
-  :where(button, .primary-button, .secondary-button, .work-btn, .admin-primary, .error-home):is(:hover,:active) { transform: none !important; }
+  *, *::before, *::after, .qr-modal::backdrop { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }

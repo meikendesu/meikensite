@@ -48,6 +48,7 @@ async function choose(code: Locale) {
       @click="toggle"
       @keydown.esc="closeMenu(true)"
     >
+      <i class="fa-solid fa-globe" aria-hidden="true"></i>
       <span class="locale-full" :lang="current.code">{{ current.label }}</span>
       <span class="locale-short" aria-hidden="true">{{ current.short }}</span>
       <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
